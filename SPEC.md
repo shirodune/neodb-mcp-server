@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.16** (2026-12-17) — v0.2.0 released (M3 done). M4 (notes, tags, collections) implemented and verified live; release v0.3.0 pending.
+> Status: **v1.17** (2026-12-17) — v0.3.0 released (M4 done). Next: see the §6 backlog.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -310,7 +310,7 @@ neodb-mcp-server/
 2. M1 — Skeleton: config, client, `neodb_get_me`, stdio + HTTP, CI. ✅ 2026-12-17
 3. M2 — MVP tools (§6) + tests + README (source, Tailscale, Cloudflare Tunnel recipes); tag `v0.1.0`. The GitHub repo stays local/private until M2 is done, then is made public. ✅ 2026-12-17
 4. M3 — Progress, reviews, mark history, library search (§6) + tests; live read checks; live write check of progress and reviews on a private mark (with the maintainer's approval); tag `v0.2.0`. ✅ 2026-12-17
-5. M4 — Notes, tags, collections (§6) + tests; live write check on private test data (with the maintainer's approval); tag `v0.3.0`.
+5. M4 — Notes, tags, collections (§6) + tests; live write check on private test data (with the maintainer's approval); tag `v0.3.0`. ✅ 2026-12-17
 6. Later — see the §6 backlog.
 
 ## 12. Open questions
@@ -341,3 +341,4 @@ neodb-mcp-server/
 - 2026-12-17 — v1.14 D21 decided: all 13 M4 tools.
 - 2026-12-17 — v1.15 M4 implemented: 13 tools (26 in total), 105 unit tests; live read checks pass. Live write check pending approval.
 - 2026-12-17 — v1.16 Live write check passed for M4 (note add/patch/delete, tag list-items/rename/private/delete reflected on the mark, collection create/add/re-add note/patch/remove/delete); leftover `smoke-test` tag removed; account clean.
+- 2026-12-17 — v1.17 v0.3.0 released (M4 done).
