@@ -19,6 +19,17 @@ export const WRITE = {
 
 export const DESTRUCTIVE = { ...WRITE, destructiveHint: true } as const;
 
+/** Writes that create a new record on every call (notes, collections). */
+export const CREATE = { ...WRITE, idempotentHint: false } as const;
+
+/** A NeoDB uuid (items, notes, collections): base62, 22 characters. */
+export const uuid22 = (what: string) =>
+  z
+    .string()
+    .trim()
+    .regex(/^[0-9A-Za-z]{22}$/, `Expected a 22-character NeoDB ${what} uuid`)
+    .describe(`NeoDB ${what} uuid`);
+
 export const itemUuid = z
   .string()
   .trim()

@@ -250,13 +250,18 @@ describe("read-only mode", () => {
     const client = await connect(stubFetch({}).fetch, { readOnly: true });
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
+      "neodb_get_collection",
       "neodb_get_item",
       "neodb_get_mark",
       "neodb_get_mark_history",
       "neodb_get_me",
       "neodb_get_review",
+      "neodb_list_collections",
+      "neodb_list_notes",
       "neodb_list_reviews",
       "neodb_list_shelf",
+      "neodb_list_tag_items",
+      "neodb_list_tags",
       "neodb_search_catalog",
       "neodb_search_library",
     ]);

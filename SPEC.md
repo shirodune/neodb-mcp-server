@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.13** (2026-12-17) — v0.2.0 released (M3 done). M4 (notes, tags, collections) drafted in §6, awaiting decisions.
+> Status: **v1.15** (2026-12-17) — v0.2.0 released (M3 done). M4 (notes, tags, collections) implemented; live write check pending.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -197,7 +197,7 @@ Decisions:
 - D18 [DECIDED] Progress is folded into `neodb_get_mark` / `neodb_mark_item` (one call for "I'm on page 120 of X") instead of separate progress tools.
 - D19 [DECIDED] Ship `neodb_search_library` now with the 503 hint, although neodb.social answers 503 (tested with stubs only until it works live).
 
-### M4 (v0.3.0) — notes, tags, collections [DRAFT]
+### M4 (v0.3.0) — notes, tags, collections
 
 Facts from the API and NeoDB source (checked 2026-12-17):
 
@@ -205,7 +205,7 @@ Facts from the API and NeoDB source (checked 2026-12-17):
 - **Tags** are the same tags `neodb_mark_item` sets on a mark. `/api/me/tag/` lists them (`title` filter, `sort=recent`); `GET /api/me/tag/{uuid}/item/` lists the items with a tag; `PUT` renames or changes visibility (409 if the new title exists); `DELETE` removes the tag from every item. A tag is public (0) or private (2); 1 is stored as 2. Removing a tag from all marks leaves an empty tag behind (observed: `smoke-test` from the M2/M3 write checks, 0 items); only `DELETE` removes it.
 - **Collections** are named, ordered lists of items with a Markdown description and a note per item. `/api/me/collection/` list/create, `/api/me/collection/{uuid}` get/`PUT` (full replace of title, description, visibility)/delete, `/api/me/collection/{uuid}/item/` list/add (`{item_uuid, note}`; adding an existing item is a no-op that keeps its note), `PUT …/item/{item_uuid}` (`{note}`), `DELETE …/item/{item_uuid}`. Dynamic collections are defined by a search `query` and cannot have items added; their type cannot change after creation.
 
-Proposed tools (13 new; 26 in total):
+Tools (13 new; 26 in total):
 
 | Tool | Annotations | Purpose | NeoDB endpoints |
 |------|-------------|---------|-----------------|
@@ -221,13 +221,15 @@ Proposed tools (13 new; 26 in total):
 | `neodb_save_collection` | write | Without `collection_uuid`: create (`title` required). With it: edit, only the given fields change. Static collections only (no `query`). Visibility rule as notes. | `POST /api/me/collection/`, `GET`+`PUT /api/me/collection/{uuid}` |
 | `neodb_delete_collection` | write, destructive | Delete a collection (items and marks are untouched). | `DELETE /api/me/collection/{uuid}` |
 | `neodb_add_to_collection` | write | Add an item with an optional note; if it is already there, set its note. | `POST …/item/`, `PUT …/item/{item_uuid}` |
-| `neodb_remove_from_collection` | write, destructive | Remove an item from a collection. | `DELETE …/item/{item_uuid}` |
+| `neodb_remove_from_collection` | write, destructive | Remove an item from a collection (NeoDB answers OK also when it was not in it). | `DELETE …/item/{item_uuid}` |
 
 Not planned: collection cover upload, reordering, featured collections, creating dynamic collections, other users' and trending collections/tags, creating an empty tag (tags are added via `neodb_mark_item`).
 
-Open decisions:
+Decisions:
 
-- D21 [OPEN] Scope: 13 new tools brings the total to 26; every tool costs context in each conversation. Options: (a) all of the above; (b) drop `neodb_update_tag`/`neodb_delete_tag` (rare, can be done on the website) → 24. Note that without `neodb_delete_tag` empty tags pile up (see above), and the write check could not clean up its own tag.
+- D21 [DECIDED] Ship all 13 tools (26 in total). `neodb_delete_tag` in particular is needed: empty tags otherwise pile up, and the write check must clean up its own tag.
+- Collection items: adding an item to a dynamic collection fails with NeoDB's 403 message; a note on an item not in the collection → 404 "Item not in collection".
+- Code layout: `src/tools/note.ts`, `tag.ts`, `collection.ts`; NeoDB-side tag/collection/note uuids use the same 22-char base62 format.
 
 ### Backlog (not scheduled)
 
@@ -336,3 +338,5 @@ neodb-mcp-server/
 - 2026-12-17 — v1.11 Live write check passed for P2 (progress set with a shelf move, progress-only update keeps the mark, progress null clears, history grows, review create/content-only edit/delete); test mark and review removed.
 - 2026-12-17 — v1.12 v0.2.0 released (M3 done).
 - 2026-12-17 — v1.13 D20: milestones only (P labels retired, P2 = M3). M4 drafted: notes, tags, collections, 13 tools (D21 open).
+- 2026-12-17 — v1.14 D21 decided: all 13 M4 tools.
+- 2026-12-17 — v1.15 M4 implemented: 13 tools (26 in total), 105 unit tests; live read checks pass. Live write check pending approval.

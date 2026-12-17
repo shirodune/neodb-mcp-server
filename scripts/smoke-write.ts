@@ -1,7 +1,8 @@
 /**
  * Live WRITE check against a real NeoDB account. Needs the account owner's approval.
- * Uses one item, private visibility, never cross-posts, and deletes the mark and review at the end.
- * Refuses to run if the item is already marked or reviewed.
+ * Uses one item, private visibility, never cross-posts, and at the end deletes everything it made:
+ * mark, review, note, collection and the test tags (incl. a "smoke-test" tag left by older runs).
+ * Refuses to run if the item is already marked, reviewed or noted.
  * Usage: pnpm build && node --env-file=.env scripts/smoke-write.ts
  */
 import { strict as assert } from "node:assert";
@@ -43,9 +44,15 @@ const before = await call("neodb_get_mark", { item_uuid: uuid });
 assert.equal(before.marked, false, "item is already marked; refusing to touch the user's data");
 const beforeReview = await call("neodb_get_review", { item_uuid: uuid });
 assert.equal(beforeReview.reviewed, false, "item is already reviewed; refusing to touch it");
+const beforeNotes = await call("neodb_list_notes", { item_uuid: uuid });
+assert.equal(beforeNotes.total, 0, "item already has notes; refusing to touch them");
 
+const TAG = "smoke-test";
+const RENAMED_TAG = "smoke-test-renamed";
 let created = false;
 let reviewed = false;
+let noteUuid: string | undefined;
+let collectionUuid: string | undefined;
 try {
   // 1. create: private, wishlist
   let m = await call("neodb_mark_item", {
@@ -136,7 +143,102 @@ try {
     ["smoke review", "smoke test 2", "private", r.created_time],
   );
   step("review created, content-only edit kept title and visibility");
+
+  // 9. note: add private with progress, edit content only, list
+  let n = await call("neodb_save_note", {
+    item_uuid: uuid,
+    title: "smoke note",
+    content: "smoke **note**",
+    progress: { type: "timestamp", value: "0:30:00" },
+    visibility: "private",
+  });
+  noteUuid = n.note_uuid;
+  assert.deepEqual(
+    [n.title, n.visibility, n.progress],
+    ["smoke note", "private", { type: "timestamp", value: "0:30:00" }],
+  );
+  n = await call("neodb_save_note", {
+    item_uuid: uuid,
+    note_uuid: noteUuid,
+    content: "smoke note 2",
+  });
+  assert.deepEqual(
+    [n.note_uuid, n.title, n.content, n.visibility, n.progress?.value],
+    [noteUuid, "smoke note", "smoke note 2", "private", "0:30:00"],
+  );
+  const notes = await call("neodb_list_notes", { item_uuid: uuid });
+  assert.equal(notes.total, 1);
+  step("note added, content-only edit kept title, progress and visibility");
+  await call("neodb_delete_note", { note_uuid: noteUuid });
+  noteUuid = undefined;
+  assert.equal((await call("neodb_list_notes", { item_uuid: uuid })).total, 0);
+  step("note deleted");
+
+  // 10. tags: tag the mark, list by tag, rename and make private, delete
+  m = await call("neodb_mark_item", { item_uuid: uuid, tags: [TAG] });
+  assert.deepEqual(m.tags, [TAG]);
+  const tagged = await call("neodb_list_tag_items", { tag: TAG });
+  assert.ok(
+    tagged.items.some((i: { uuid: string }) => i.uuid === uuid),
+    "item not listed under its tag",
+  );
+  const renamed = await call("neodb_update_tag", {
+    tag: TAG,
+    new_title: RENAMED_TAG,
+    visibility: "private",
+  });
+  assert.deepEqual(renamed, { title: RENAMED_TAG, visibility: "private" });
+  m = await call("neodb_get_mark", { item_uuid: uuid });
+  assert.deepEqual(m.tags, [RENAMED_TAG]);
+  step("tag listed its item; rename showed on the mark");
+  await call("neodb_delete_tag", { tag: RENAMED_TAG });
+  m = await call("neodb_get_mark", { item_uuid: uuid });
+  assert.deepEqual(m.tags, []);
+  step("tag deleted and gone from the mark");
+
+  // 11. collection: create private, add with note, re-add with new note, edit title, remove
+  let c = await call("neodb_save_collection", { title: "smoke collection", visibility: "private" });
+  collectionUuid = c.collection_uuid;
+  assert.equal(c.visibility, "private");
+  await call("neodb_add_to_collection", {
+    collection_uuid: collectionUuid,
+    item_uuid: uuid,
+    note: "first",
+  });
+  await call("neodb_add_to_collection", {
+    collection_uuid: collectionUuid,
+    item_uuid: uuid,
+    note: "second",
+  });
+  let full2 = await call("neodb_get_collection", { collection_uuid: collectionUuid });
+  assert.equal(full2.total, 1);
+  assert.equal(full2.items[0].note, "second");
+  step("collection created; re-adding the item updated its note");
+  c = await call("neodb_save_collection", {
+    collection_uuid: collectionUuid,
+    title: "smoke collection 2",
+  });
+  assert.deepEqual([c.title, c.visibility], ["smoke collection 2", "private"]);
+  await call("neodb_remove_from_collection", { collection_uuid: collectionUuid, item_uuid: uuid });
+  full2 = await call("neodb_get_collection", { collection_uuid: collectionUuid });
+  assert.equal(full2.total, 0);
+  step("title-only edit kept visibility; item removed");
 } finally {
+  if (collectionUuid) {
+    await call("neodb_delete_collection", { collection_uuid: collectionUuid });
+    step("deleted the collection");
+  }
+  if (noteUuid) {
+    await call("neodb_delete_note", { note_uuid: noteUuid });
+    step("deleted the note");
+  }
+  const { items: leftTags } = await call("neodb_list_tags", { page_size: 50 });
+  for (const t of leftTags as Array<{ title: string }>) {
+    if (t.title === TAG || t.title === RENAMED_TAG) {
+      await call("neodb_delete_tag", { tag: t.title });
+      step(`deleted leftover tag ${t.title}`);
+    }
+  }
   if (reviewed) {
     const d = await call("neodb_delete_review", { item_uuid: uuid });
     assert.equal(d.deleted, true);

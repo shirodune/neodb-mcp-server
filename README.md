@@ -14,6 +14,9 @@ Unofficial project. Not affiliated with NeoDB.
 - "I'm on page 120 of *The Three-Body Problem*."
 - "When did I start reading *Dune*?"
 - "Write a review of *Arrival*: …"
+- "Note this quote from page 50 of *Dune*: …"
+- "Make a collection 'Best sci-fi of 2025' with the movies I rated 9 or higher."
+- "Rename my tag *scifi* to *sci-fi*."
 
 ## Tools
 
@@ -31,9 +34,22 @@ Unofficial project. Not affiliated with NeoDB.
 | `neodb_get_review` | Read your review of an item | |
 | `neodb_save_review` | Write or edit a review (title + Markdown). Only the fields you mention change | ✓ |
 | `neodb_delete_review` | Delete a review | ✓ |
+| `neodb_list_notes` | Your notes (quotes, thoughts) on an item | |
+| `neodb_save_note` | Add or edit a note, optionally at a page/episode | ✓ |
+| `neodb_delete_note` | Delete a note | ✓ |
+| `neodb_list_tags` | Your tags | |
+| `neodb_list_tag_items` | Items with one of your tags | |
+| `neodb_update_tag` | Rename a tag or make it public/private | ✓ |
+| `neodb_delete_tag` | Remove a tag from all your items | ✓ |
+| `neodb_list_collections` | Your collections | |
+| `neodb_get_collection` | A collection with its items and notes | |
+| `neodb_save_collection` | Create or edit a collection | ✓ |
+| `neodb_delete_collection` | Delete a collection | ✓ |
+| `neodb_add_to_collection` | Add an item (with a note) to a collection | ✓ |
+| `neodb_remove_from_collection` | Remove an item from a collection | ✓ |
 | `neodb_get_me` | Your profile and default visibility | |
 
-New marks and reviews use your NeoDB default visibility. Nothing is cross-posted to your linked Mastodon/Threads/Bluesky accounts unless you ask.
+New marks, reviews, notes and collections use your NeoDB default visibility. Nothing is cross-posted to your linked Mastodon/Threads/Bluesky accounts unless you ask.
 
 ## Requirements
 

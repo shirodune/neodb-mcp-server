@@ -4,9 +4,12 @@ import { readFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/server";
 import type { NeoDBClient } from "./client.ts";
 import { type ImportWait, registerCatalogTools } from "./tools/catalog.ts";
+import { registerCollectionTools } from "./tools/collection.ts";
 import { preferenceCache } from "./tools/common.ts";
+import { registerNoteTools } from "./tools/note.ts";
 import { registerReviewTools } from "./tools/review.ts";
 import { registerShelfTools } from "./tools/shelf.ts";
+import { registerTagTools } from "./tools/tag.ts";
 
 export interface ServerOptions {
   /** NEODB_READ_ONLY: write tools are not registered. */
@@ -37,5 +40,8 @@ export function createServer(client: NeoDBClient, options: ServerOptions): McpSe
   const tools = { readOnly: options.readOnly, getPreference: preferenceCache(client) };
   registerShelfTools(server, client, tools);
   registerReviewTools(server, client, tools);
+  registerNoteTools(server, client, tools);
+  registerTagTools(server, client, tools);
+  registerCollectionTools(server, client, tools);
   return server;
 }

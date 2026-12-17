@@ -99,6 +99,37 @@ export interface ApiReview {
   body?: string | null;
 }
 
+export interface ApiNote {
+  uuid: string;
+  item: ApiItem;
+  title?: string | null;
+  content: string;
+  sensitive?: boolean;
+  progress_type?: string | null;
+  progress_value?: string | null;
+  visibility: number;
+  created_time: string;
+}
+
+export interface ApiTag {
+  uuid: string;
+  title: string;
+  visibility: number;
+}
+
+export interface ApiCollection {
+  uuid: string;
+  url?: string;
+  visibility: number;
+  title: string;
+  description?: string | null;
+  brief?: string | null;
+  is_dynamic?: boolean;
+  query?: string | null;
+  item_count_by_category?: Record<string, number> | null;
+  created_time?: string;
+}
+
 export interface ApiPage<T> {
   data: T[];
   pages: number;
@@ -198,6 +229,36 @@ export function compactReview(baseUrl: string, review: ApiReview) {
     created_time: review.created_time ?? null,
     url: absoluteUrl(baseUrl, review.url) ?? null,
   };
+}
+
+export function compactNote(note: ApiNote) {
+  return dropEmpty({
+    note_uuid: note.uuid,
+    title: note.title,
+    content: note.content,
+    progress: compactProgress(note.progress_type, note.progress_value),
+    sensitive: note.sensitive ?? false,
+    visibility: visibilityName(note.visibility),
+    created_time: note.created_time,
+  });
+}
+
+export function compactTag(tag: ApiTag) {
+  return { title: tag.title, visibility: visibilityName(tag.visibility) };
+}
+
+export function compactCollection(baseUrl: string, c: ApiCollection) {
+  return dropEmpty({
+    collection_uuid: c.uuid,
+    title: c.title,
+    visibility: visibilityName(c.visibility),
+    is_dynamic: c.is_dynamic ?? false,
+    // Dynamic collections have no stored items; their count is not meaningful.
+    item_count: c.is_dynamic
+      ? undefined
+      : Object.values(c.item_count_by_category ?? {}).reduce((a, b) => a + b, 0),
+    url: absoluteUrl(baseUrl, c.url),
+  });
 }
 
 /** The list shape shared by search, shelf and review tools: `{items, page, pages, total, has_more}`. */

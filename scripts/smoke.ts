@@ -82,6 +82,25 @@ try {
   const review = await call("neodb_get_review", { item_uuid: byUrl.uuid });
   console.error(`neodb_get_review: reviewed=${review.reviewed}`);
 
+  const notes = await call("neodb_list_notes", { item_uuid: byUrl.uuid });
+  console.error(`neodb_list_notes: total=${notes.total}`);
+
+  const tags = await call("neodb_list_tags", {});
+  console.error(`neodb_list_tags: total=${tags.total}`);
+  if (tags.items[0]) {
+    const tagged = await call("neodb_list_tag_items", { tag: tags.items[0].title });
+    console.error(`neodb_list_tag_items: total=${tagged.total}`);
+  }
+
+  const collections = await call("neodb_list_collections", {});
+  console.error(`neodb_list_collections: total=${collections.total}`);
+  if (collections.items[0]) {
+    const c = await call("neodb_get_collection", {
+      collection_uuid: collections.items[0].collection_uuid,
+    });
+    console.error(`neodb_get_collection: ${c.total} items`);
+  }
+
   // May be unavailable on the instance (503); then the error must point to neodb_list_shelf.
   const library = await client.callTool({
     name: "neodb_search_library",
