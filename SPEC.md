@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.0** (2026-12-17) — M0 spec agreed; implementation not started.
+> Status: **v1.1** (2026-12-17) — M0 spec agreed; M1 in progress.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -98,7 +98,7 @@ Typical requests it should serve:
 | `MCP_TRANSPORT` | no | `stdio` | `stdio` or `http`. |
 | `PORT` | no | `3000` | HTTP mode only. |
 | `HOST` | no | `127.0.0.1` | HTTP mode only; set `0.0.0.0` inside Docker. |
-| `ALLOWED_HOSTS` | no | — | HTTP mode only; comma-separated `Host` header values to accept besides localhost (e.g. `mybox.tailnet.ts.net`, `mcp.example.com`). Needed behind reverse proxies, `tailscale serve`, or when binding `0.0.0.0` (DNS-rebinding protection via SDK `createMcpExpressApp`). |
+| `ALLOWED_HOSTS` | no | — | HTTP mode only; comma-separated hostnames to accept in the `Host` header in addition to `localhost`/`127.0.0.1`/`[::1]` (e.g. `mybox.tailnet.ts.net`, `mcp.example.com`). Needed behind reverse proxies, `tailscale serve`, or when binding `0.0.0.0` (DNS-rebinding protection via SDK `createMcpExpressApp`). |
 
 Startup: missing token → print actionable message to stderr and exit non-zero.
 
@@ -125,7 +125,7 @@ Common rules:
 
 | Tool | Annotations | Purpose | NeoDB endpoints |
 |------|-------------|---------|-----------------|
-| `neodb_get_me` | read-only | Current user + preferences (default visibility). | `GET /api/me`, `/api/me/preference` |
+| `neodb_get_me` | read-only | Current user + preferences: `{username, display_name, url, instance, preferences: {default_visibility, default_crosspost}}`. Never returns `external_accounts` (contains the user's email) or other personal fields. | `GET /api/me`, `/api/me/preference` |
 | `neodb_search_catalog` | read-only | Search items by text; optional `category`, `page`. | `GET /api/catalog/search` |
 | `neodb_get_item` | read-only* | Get one item by NeoDB uuid, NeoDB URL **or external URL** (imports if needed, polls 202 internally up to a time budget). | `GET /api/{type}/{uuid}`, `GET /api/catalog/fetch` |
 | `neodb_list_shelf` | read-only | List my marks on a shelf (`wishlist`/`progress`/`complete`/`dropped`), optional `category`, `page`. | `GET /api/me/shelf/{type}` |
@@ -176,7 +176,7 @@ Hosting a public shared instance is out of scope: the operator would see every u
 
 R1 rules:
 
-- Missing/invalid `Authorization` header → HTTP 401; `NEODB_TOKEN` is never used as a fallback (otherwise anyone reaching the port acts as that user).
+- Missing or malformed `Authorization: Bearer` header → HTTP 401; `NEODB_TOKEN` is never used as a fallback (otherwise anyone reaching the port acts as that user). The token is not verified up front (that would cost an upstream call per MCP request); an invalid token surfaces as NeoDB's 401, reported as a tool error.
 - Binds `127.0.0.1` by default; validates `Host`/`Origin` (DNS-rebinding protection); extra hosts via `ALLOWED_HOSTS`.
 - Exposure beyond localhost must be encrypted, since the bearer token is in every request: HTTPS reverse proxy (Caddy, nginx) or a private network such as Tailscale.
 - Tailscale (documented recipe, no special code): keep `HOST=127.0.0.1`, run `tailscale serve --bg 3000` (tailnet-only HTTPS with a valid cert), set `ALLOWED_HOSTS=<machine>.<tailnet>.ts.net`. `tailscale funnel` would expose it publicly — allowed but discouraged. claude.ai web/mobile cannot reach a tailnet; that needs Funnel + R2.
@@ -207,7 +207,8 @@ neodb-mcp-server/
 ├── Dockerfile
 ├── .github/workflows/  # ci.yml (lint, typecheck, test), docker.yml (GHCR on tag)
 ├── src/
-│   ├── index.ts        # entry: config, createServer(), stdio or HTTP
+│   ├── index.ts        # entry: load config, start stdio or HTTP
+│   ├── server.ts       # createServer(client, config): registers tools
 │   ├── http.ts         # R1: Streamable HTTP + bearer extraction
 │   ├── config.ts       # env parsing & validation
 │   ├── client.ts       # NeoDB HTTP client: auth, errors, redirects, fetch polling
@@ -229,7 +230,7 @@ neodb-mcp-server/
 
 1. M0 — Spec agreed. ✅ 2026-12-17
 2. M1 — Skeleton: config, client, `neodb_get_me`, stdio + HTTP, CI.
-3. M2 — MVP tools (§6) + tests + README (source, Docker, Tailscale, Cloudflare Tunnel recipes) + Dockerfile/GHCR; tag `v0.1.0`.
+3. M2 — MVP tools (§6) + tests + README (source, Docker, Tailscale, Cloudflare Tunnel recipes) + Dockerfile/GHCR; tag `v0.1.0`. The GitHub repo stays local/private until M2 is done, then is made public.
 4. M3+ — Later phases per §6; npm + MCP Registry (D11, D16); R2.
 
 ## 12. Open questions
@@ -243,3 +244,4 @@ neodb-mcp-server/
 - 2026-12-16 — v0.3 R1 remote in MVP; import merged into `neodb_get_item`; no default crossposting; unofficial-project statement; scoped npm name proposed.
 - 2026-12-16 — v0.4 MIT; researched D8 naming, D9 tooling (pnpm), distribution (§8, D16); Node ≥ 22.
 - 2026-12-17 — v1.0 D4, D6–D9 decided; MVP distribution = source + Docker/GHCR (D17); npm deferred; `ALLOWED_HOSTS`, Tailscale and Cloudflare Tunnel recipes. M0 done.
+- 2026-12-17 — v1.1 M1 details: `neodb_get_me` output (no email), HTTP token not pre-verified, `ALLOWED_HOSTS` keeps localhost, `server.ts` in layout; AGENTS.md added.
