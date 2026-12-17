@@ -111,4 +111,10 @@ describe("HTTP transport", () => {
     const viaLocalhost = await post(url, { Authorization: "Bearer t" });
     expect(viaLocalhost.status).toBe(200);
   });
+
+  it("matches ALLOWED_HOSTS regardless of port (tailscale serve sends host:port)", async () => {
+    const { url } = await start(["box.tailnet.ts.net"]);
+    const res = await post(url, { Authorization: "Bearer t", Host: "box.tailnet.ts.net:8443" });
+    expect(res.status).toBe(200);
+  });
 });

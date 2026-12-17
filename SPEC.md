@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.1** (2026-12-17) — M0 spec agreed; M1 in progress.
+> Status: **v1.2** (2026-12-17) — M1 done; M2 in progress.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -229,13 +229,14 @@ neodb-mcp-server/
 ## 11. Milestones
 
 1. M0 — Spec agreed. ✅ 2026-12-17
-2. M1 — Skeleton: config, client, `neodb_get_me`, stdio + HTTP, CI.
+2. M1 — Skeleton: config, client, `neodb_get_me`, stdio + HTTP, CI. ✅ 2026-12-17
 3. M2 — MVP tools (§6) + tests + README (source, Docker, Tailscale, Cloudflare Tunnel recipes) + Dockerfile/GHCR; tag `v0.1.0`. The GitHub repo stays local/private until M2 is done, then is made public.
 4. M3+ — Later phases per §6; npm + MCP Registry (D11, D16); R2.
 
 ## 12. Open questions
 
-- To verify during M1: which `Host` header `tailscale serve` and `cloudflared` forward to the origin (affects the `ALLOWED_HOSTS` recipes).
+- Verified 2026-12-17: `tailscale serve` forwards the original `Host` (`<machine>.<tailnet>.ts.net[:port]`, plus `X-Forwarded-Host`); `ALLOWED_HOSTS` matches it regardless of port (tested).
+- Not yet verified live: `cloudflared` (a trycloudflare quick tunnel never reached the origin from this machine). Expected to forward the public hostname as `Host` unless `originRequest.httpHostHeader` overrides it; README tells users to set `ALLOWED_HOSTS` to the public hostname and that a 403 means a mismatch.
 
 ## 13. Changelog
 
@@ -245,3 +246,4 @@ neodb-mcp-server/
 - 2026-12-16 — v0.4 MIT; researched D8 naming, D9 tooling (pnpm), distribution (§8, D16); Node ≥ 22.
 - 2026-12-17 — v1.0 D4, D6–D9 decided; MVP distribution = source + Docker/GHCR (D17); npm deferred; `ALLOWED_HOSTS`, Tailscale and Cloudflare Tunnel recipes. M0 done.
 - 2026-12-17 — v1.1 M1 details: `neodb_get_me` output (no email), HTTP token not pre-verified, `ALLOWED_HOSTS` keeps localhost, `server.ts` in layout; AGENTS.md added.
+- 2026-12-17 — v1.2 M1 done; Host forwarding verified for Tailscale, pending for Cloudflare Tunnel.
