@@ -11,6 +11,9 @@ Unofficial project. Not affiliated with NeoDB.
 - "What am I reading right now?"
 - "Have I watched *Arrival*? What did I rate it?"
 - "Move *Elden Ring* to dropped."
+- "I'm on page 120 of *The Three-Body Problem*."
+- "When did I start reading *Dune*?"
+- "Write a review of *Arrival*: …"
 
 ## Tools
 
@@ -19,12 +22,18 @@ Unofficial project. Not affiliated with NeoDB.
 | `neodb_search_catalog` | Search the catalog by title, optionally by category | |
 | `neodb_get_item` | Item details from a NeoDB uuid or URL, or a link from Douban, IMDb, TMDB, Goodreads, Steam, Spotify, Bangumi… (imported if new) | |
 | `neodb_list_shelf` | List your wishlist / in progress / complete / dropped | |
-| `neodb_get_mark` | Your shelf, rating, comment and tags for one item | |
-| `neodb_mark_item` | Shelve, rate, comment, tag. Only the fields you mention change | ✓ |
+| `neodb_search_library` | Search your own marked and reviewed items, with filters like `tag:` or `rating:8..10` | |
+| `neodb_get_mark` | Your shelf, rating, comment, tags and progress for one item | |
+| `neodb_get_mark_history` | When you shelved, rated, commented on or updated progress for an item | |
+| `neodb_mark_item` | Shelve, rate, comment, tag, record progress (page, episode, %…). Only the fields you mention change | ✓ |
 | `neodb_delete_mark` | Remove a mark | ✓ |
+| `neodb_list_reviews` | List your reviews | |
+| `neodb_get_review` | Read your review of an item | |
+| `neodb_save_review` | Write or edit a review (title + Markdown). Only the fields you mention change | ✓ |
+| `neodb_delete_review` | Delete a review | ✓ |
 | `neodb_get_me` | Your profile and default visibility | |
 
-New marks use your NeoDB default visibility. Nothing is cross-posted to your linked Mastodon/Threads/Bluesky accounts unless you ask.
+New marks and reviews use your NeoDB default visibility. Nothing is cross-posted to your linked Mastodon/Threads/Bluesky accounts unless you ask.
 
 ## Requirements
 

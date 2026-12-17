@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/server";
 import type { NeoDBClient } from "./client.ts";
 import { type ImportWait, registerCatalogTools } from "./tools/catalog.ts";
+import { preferenceCache } from "./tools/common.ts";
+import { registerReviewTools } from "./tools/review.ts";
 import { registerShelfTools } from "./tools/shelf.ts";
 
 export interface ServerOptions {
@@ -32,6 +34,8 @@ export function createServer(client: NeoDBClient, options: ServerOptions): McpSe
     },
   );
   registerCatalogTools(server, client, options.importWait);
-  registerShelfTools(server, client, options);
+  const tools = { readOnly: options.readOnly, getPreference: preferenceCache(client) };
+  registerShelfTools(server, client, tools);
+  registerReviewTools(server, client, tools);
   return server;
 }

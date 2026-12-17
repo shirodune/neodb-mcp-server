@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.7** (2026-12-17) — MVP released as v0.1.0 (M2 done). Next: P2.
+> Status: **v1.8** (2026-12-17) — MVP released as v0.1.0 (M2 done). P2 decided (§6), in progress (M3).
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -164,9 +164,40 @@ NeoDB's catalog is built by fetching metadata from external sites (Douban, IMDb,
 | 429 | Too many requests | Error: retry later |
 
 
+### P2 — progress, reviews, mark history, library search
+
+Facts from the API and NeoDB source (checked 2026-12-17):
+
+- Progress (`GET/POST/DELETE /api/me/shelf/item/{uuid}/progress`, body `{type, value}`) needs an existing mark (404 / 400 otherwise). Any mark POST with a shelf other than `progress` **deletes** the progress. Setting progress does not create or update the timeline post. Allowed types by category: book `page/chapter/percentage`; tv `part/episode/percentage`; movie, performance `part/timestamp/percentage`; music `track/timestamp/percentage`; podcast `episode`; game `cycle`. `value` is a string ≤ 500 chars; NeoDB answers 400 with a message on a bad type.
+- Mark history (`GET /api/me/shelf/item/{uuid}/logs`) returns `{shelf_type, timestamp, comment_text, rating_grade, progress_type, progress_value}` entries, oldest first; it survives deleting the mark (the deletion is an entry with `shelf_type: null`).
+- Reviews: `GET /api/me/review/?category` (paged `ReviewSchema` with full item), `GET/POST/DELETE /api/me/review/item/{uuid}`. POST needs `title`, `content` (Markdown) and `visibility`, replaces the review, clamps a future `created_time` to now, and takes `post_to_fediverse`. DELETE answers 200 even when there is no review.
+- Library search (`GET /api/me/search?q&scope=library&page`) searches the user's own marked/reviewed/noted items, private ones included, with filters in `q` (`tag:`, `status:`, `rating:8..10`, `category:`, `type:review`, `date:2024-01..2024-06`, `sort:date`); at most 100 pages. **neodb.social answered 503 "Search is not available now" on every try on 2026-12-17.**
+
+Tools (6 new; 13 in total):
+
+| Tool | Annotations | Purpose | NeoDB endpoints |
+|------|-------------|---------|-----------------|
+| `neodb_get_mark_history` | read-only | History of my mark for one item, oldest first: `{items: [{time, shelf ("removed" when deleted), rating?, comment?, progress?}], page, pages, total, has_more}`; `page`, `page_size`. | `GET /api/me/shelf/item/{uuid}/logs` |
+| `neodb_list_reviews` | read-only | My reviews without the text: `{items: [{item, title, visibility, created_time, url}], …}`; `category?`, `page`, `page_size`. | `GET /api/me/review/` |
+| `neodb_get_review` | read-only | My review of one item with its Markdown `content`, or `{item_uuid, reviewed: false}`. | `GET /api/me/review/item/{uuid}` |
+| `neodb_save_review` | write, idempotent | Create or update my review. Patch semantics like marks: a new review needs `title` and `content`; omitted fields keep the current value; `visibility` = given → current → user default → private; `created_time` kept on edits; `post_to_fediverse` default false. Returns the review without `content`. | `GET` + `POST /api/me/review/item/{uuid}` |
+| `neodb_delete_review` | write, destructive | Delete my review of an item; error "not reviewed" if there is none (checked with a GET first, since NeoDB's DELETE always says OK). | `GET` + `DELETE /api/me/review/item/{uuid}` |
+| `neodb_search_library` | read-only | Search my own library (incl. private) with NeoDB's filter syntax; `query`, `page` (≤ 100); compact items. 503 → error suggesting `neodb_list_shelf`. | `GET /api/me/search?scope=library` |
+
+Changes to existing tools:
+
+- `neodb_get_mark` adds `progress: {type, value}` when the mark is on the `progress` shelf and has progress (one extra GET only in that case).
+- `neodb_mark_item` gains `progress?: {type, value} | null` (`null` clears). Error if the resulting shelf is not `progress` (NeoDB would drop it). If `progress` is the only field given for an existing mark, only the progress endpoint is called (no timeline update); otherwise the mark is POSTed first, then the progress.
+- `NEODB_READ_ONLY=true` also hides `neodb_save_review` and `neodb_delete_review`.
+- Code layout: shared schemas, annotations and the preference cache in `src/tools/common.ts`; reviews in `src/tools/review.ts`; history, progress and library search in `src/tools/shelf.ts`.
+
+Decisions:
+
+- D18 [DECIDED] Progress is folded into `neodb_get_mark` / `neodb_mark_item` (one call for "I'm on page 120 of X") instead of separate progress tools.
+- D19 [DECIDED] Ship `neodb_search_library` now with the 503 hint, although neodb.social answers 503 (tested with stubs only until it works live).
+
 ### Later phases (candidates)
 
-- P2: progress (`/me/shelf/item/{uuid}/progress`), reviews (get/write/delete), mark history (`/logs`), library search (`/me/search`).
 - P3: notes, collections (CRUD + items), tags.
 - P4: R2 (MCP OAuth), npm + MCP Registry publishing, MCPB bundle, resources/prompts.
 
@@ -244,7 +275,8 @@ neodb-mcp-server/
 1. M0 — Spec agreed. ✅ 2026-12-17
 2. M1 — Skeleton: config, client, `neodb_get_me`, stdio + HTTP, CI. ✅ 2026-12-17
 3. M2 — MVP tools (§6) + tests + README (source, Tailscale, Cloudflare Tunnel recipes); tag `v0.1.0`. The GitHub repo stays local/private until M2 is done, then is made public. ✅ 2026-12-17
-4. M3+ — Later phases per §6; Docker/GHCR; npm + MCP Registry (D11, D16); R2.
+4. M3 — P2 tools (§6) + tests; live read checks; live write check of progress and reviews on a private mark (with the maintainer's approval); tag `v0.2.0`.
+5. M4+ — P3/P4 per §6; Docker/GHCR; npm + MCP Registry (D11, D16); R2.
 
 ## 12. Open questions
 
@@ -265,3 +297,6 @@ neodb-mcp-server/
 - 2026-12-17 — v1.5 Live write check passed (create, move shelf, patch-only update keeps rating/tags/visibility/time, clear fields, delete). Docker/GHCR deferred to M3+.
 - 2026-12-17 — v1.6 Repo published at github.com/shirodune/neodb-mcp-server; CI green on Node 22 and 26; v0.1.0 released.
 - 2026-12-17 — v1.7 Fact-check against NeoDB source/docs: missing scope → 401 (not 403); token page is Account → Authorized apps; `push` scope; NeoDB itself federates marks, `post_to_fediverse` only cross-posts to linked accounts; claude.ai custom connectors accept a static bearer header (R1 suffices with a public URL); DayuGuo/NeoDB-MCP now has write tools. Host/Origin validation always on (also for `HOST=0.0.0.0`); unknown default visibility → private; uuid = exactly 22 base62; import polls at 0/15/30/45 s; Node ≥ 22.18 for dev scripts.
+- 2026-12-17 — v1.8 P2 draft (§6): 6 new tools, progress folded into mark tools (D18 open), library search unverifiable on neodb.social (D19 open).
+- 2026-12-17 — v1.9 D18 (progress folded into mark tools) and D19 (ship library search with 503 hint) decided.
+- 2026-12-17 — v1.10 P2 implemented: 6 new tools + progress in mark tools; 79 unit tests; live read checks pass (library search answers 503 on neodb.social, hint verified). Live write check pending approval.

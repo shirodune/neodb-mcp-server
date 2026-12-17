@@ -252,9 +252,235 @@ describe("read-only mode", () => {
     expect(tools.map((t) => t.name).sort()).toEqual([
       "neodb_get_item",
       "neodb_get_mark",
+      "neodb_get_mark_history",
       "neodb_get_me",
+      "neodb_get_review",
+      "neodb_list_reviews",
       "neodb_list_shelf",
       "neodb_search_catalog",
+      "neodb_search_library",
     ]);
+  });
+});
+
+describe("progress (D18)", () => {
+  const PROGRESS_PATH = `${MARK_PATH}/progress`;
+  const reading = { ...existingMark, shelf_type: "progress" };
+
+  /** A fake NeoDB with one mark and its progress; mark POSTs off the progress shelf drop it. */
+  function progressStore(initial: typeof existingMark | undefined, initialProgress?: object) {
+    let mark = initial;
+    let progress: { type: string | null; value: string | null } = {
+      type: null,
+      value: null,
+      ...initialProgress,
+    };
+    return stubFetch({
+      "GET /api/me/preference": () => preference,
+      [`GET ${MARK_PATH}`]: () => mark ?? notFound(),
+      [`POST ${MARK_PATH}`]: (call: RecordedCall) => {
+        const body = call.body as { shelf_type: string };
+        mark = { ...(mark ?? existingMark), shelf_type: body.shelf_type };
+        if (body.shelf_type !== "progress") progress = { type: null, value: null };
+        return { message: "OK" };
+      },
+      [`GET ${PROGRESS_PATH}`]: () => (mark ? progress : notFound()),
+      [`POST ${PROGRESS_PATH}`]: (call: RecordedCall) => {
+        progress = call.body as typeof progress;
+        return progress;
+      },
+      [`DELETE ${PROGRESS_PATH}`]: () => {
+        progress = { type: null, value: null };
+        return { message: "OK" };
+      },
+    });
+  }
+
+  it("neodb_get_mark includes progress on the progress shelf", async () => {
+    const { fetch } = progressStore(reading, { type: "page", value: "120" });
+    const client = await connect(fetch);
+    const result = await client.callTool({
+      name: "neodb_get_mark",
+      arguments: { item_uuid: UUID },
+    });
+    expect(resultJson(result)).toMatchObject({
+      shelf: "progress",
+      progress: { type: "page", value: "120" },
+    });
+  });
+
+  it("neodb_get_mark does not ask for progress on other shelves", async () => {
+    const { fetch, calls } = progressStore(existingMark);
+    const client = await connect(fetch);
+    const result = await client.callTool({
+      name: "neodb_get_mark",
+      arguments: { item_uuid: UUID },
+    });
+    expect(resultJson(result)).not.toHaveProperty("progress");
+    expect(calls.map((c) => c.url.pathname)).toEqual([MARK_PATH]);
+  });
+
+  it("sets only progress on an existing mark without re-posting the mark", async () => {
+    const { fetch, calls } = progressStore(reading);
+    const client = await connect(fetch);
+    const result = await client.callTool({
+      name: "neodb_mark_item",
+      arguments: { item_uuid: UUID, progress: { type: "page", value: "120" } },
+    });
+    expect(calls.filter((c) => c.method === "POST").map((c) => c.url.pathname)).toEqual([
+      PROGRESS_PATH,
+    ]);
+    expect(resultJson(result)).toMatchObject({ progress: { type: "page", value: "120" } });
+  });
+
+  it("creates a progress mark and its progress in one call", async () => {
+    const { fetch, calls } = progressStore(undefined);
+    const client = await connect(fetch);
+    const result = await client.callTool({
+      name: "neodb_mark_item",
+      arguments: { item_uuid: UUID, shelf: "progress", progress: { type: "chapter", value: "3" } },
+    });
+    expect(calls.filter((c) => c.method === "POST").map((c) => c.url.pathname)).toEqual([
+      MARK_PATH,
+      PROGRESS_PATH,
+    ]);
+    expect(resultJson(result)).toMatchObject({
+      shelf: "progress",
+      progress: { type: "chapter", value: "3" },
+    });
+  });
+
+  it("clears progress with null", async () => {
+    const { fetch, calls } = progressStore(reading, { type: "page", value: "120" });
+    const client = await connect(fetch);
+    const result = await client.callTool({
+      name: "neodb_mark_item",
+      arguments: { item_uuid: UUID, progress: null },
+    });
+    expect(calls.some((c) => c.method === "DELETE" && c.url.pathname === PROGRESS_PATH)).toBe(true);
+    expect(resultJson(result)).not.toHaveProperty("progress");
+  });
+
+  it("refuses progress for a mark that is not on the progress shelf", async () => {
+    const { fetch, calls } = progressStore(existingMark);
+    const client = await connect(fetch);
+    const result = await client.callTool({
+      name: "neodb_mark_item",
+      arguments: { item_uuid: UUID, progress: { type: "page", value: "5" } },
+    });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toMatch(/only on the progress shelf/);
+    expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
+  });
+
+  it("rejects unknown progress types", async () => {
+    const client = await connect(progressStore(reading).fetch);
+    const result = await client.callTool({
+      name: "neodb_mark_item",
+      arguments: { item_uuid: UUID, progress: { type: "minute", value: "5" } },
+    });
+    expect(result.isError).toBe(true);
+  });
+});
+
+describe("neodb_get_mark_history", () => {
+  it("returns history entries, a deletion as shelf 'removed'", async () => {
+    const { fetch, calls } = stubFetch({
+      [`GET ${MARK_PATH}/logs`]: () => ({
+        data: [
+          {
+            shelf_type: "progress",
+            timestamp: "2026-01-01T00:00:00Z",
+            comment_text: null,
+            rating_grade: null,
+            progress_type: "page",
+            progress_value: "50",
+          },
+          {
+            shelf_type: "complete",
+            timestamp: "2026-02-01T00:00:00Z",
+            comment_text: "great",
+            rating_grade: 9,
+            progress_type: null,
+            progress_value: null,
+          },
+          {
+            shelf_type: null,
+            timestamp: "2026-03-01T00:00:00Z",
+            comment_text: null,
+            rating_grade: null,
+            progress_type: null,
+            progress_value: null,
+          },
+        ],
+        pages: 1,
+        count: 3,
+      }),
+    });
+    const client = await connect(fetch);
+    const result = await client.callTool({
+      name: "neodb_get_mark_history",
+      arguments: { item_uuid: UUID },
+    });
+    expect(calls[0]?.url.searchParams.toString()).toBe("page=1&page_size=20");
+    expect(resultJson(result)).toEqual({
+      items: [
+        {
+          time: "2026-01-01T00:00:00Z",
+          shelf: "progress",
+          progress: { type: "page", value: "50" },
+        },
+        { time: "2026-02-01T00:00:00Z", shelf: "complete", rating: 9, comment: "great" },
+        { time: "2026-03-01T00:00:00Z", shelf: "removed" },
+      ],
+      page: 1,
+      pages: 1,
+      total: 3,
+      has_more: false,
+    });
+  });
+});
+
+describe("neodb_search_library", () => {
+  it("searches the library scope and returns compact items", async () => {
+    const { fetch, calls } = stubFetch({
+      "GET /api/me/search": () => ({
+        items: [movie],
+        pages: 2,
+        count: 25,
+        counts: { library: 25, article: 0, post: 3 },
+      }),
+    });
+    const client = await connect(fetch);
+    const result = await client.callTool({
+      name: "neodb_search_library",
+      arguments: { query: "tag:scifi rating:8..10" },
+    });
+    expect(Object.fromEntries(calls[0]?.url.searchParams ?? [])).toEqual({
+      q: "tag:scifi rating:8..10",
+      scope: "library",
+      page: "1",
+    });
+    expect(resultJson(result)).toMatchObject({
+      items: [{ uuid: UUID, title: "Arrival" }],
+      page: 1,
+      pages: 2,
+      total: 25,
+      has_more: true,
+    });
+  });
+
+  it("suggests neodb_list_shelf when search is unavailable (503)", async () => {
+    const { fetch } = stubFetch({
+      "GET /api/me/search": () =>
+        Response.json({ message: "Search is not available now" }, { status: 503 }),
+    });
+    const client = await connect(fetch);
+    const result = await client.callTool({
+      name: "neodb_search_library",
+      arguments: { query: "dune" },
+    });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toMatch(/not available.*neodb_list_shelf/);
   });
 });

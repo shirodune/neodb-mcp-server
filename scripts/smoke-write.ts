@@ -1,7 +1,7 @@
 /**
  * Live WRITE check against a real NeoDB account. Needs the account owner's approval.
- * Uses one item, private visibility, never posts to the fediverse, and deletes the mark at the end.
- * Refuses to run if the item is already marked.
+ * Uses one item, private visibility, never cross-posts, and deletes the mark and review at the end.
+ * Refuses to run if the item is already marked or reviewed.
  * Usage: pnpm build && node --env-file=.env scripts/smoke-write.ts
  */
 import { strict as assert } from "node:assert";
@@ -41,8 +41,11 @@ const item = await call("neodb_get_item", { ref: ITEM_REF });
 const uuid: string = item.uuid;
 const before = await call("neodb_get_mark", { item_uuid: uuid });
 assert.equal(before.marked, false, "item is already marked; refusing to touch the user's data");
+const beforeReview = await call("neodb_get_review", { item_uuid: uuid });
+assert.equal(beforeReview.reviewed, false, "item is already reviewed; refusing to touch it");
 
 let created = false;
+let reviewed = false;
 try {
   // 1. create: private, wishlist
   let m = await call("neodb_mark_item", {
@@ -86,7 +89,61 @@ try {
   assert.deepEqual(m.tags, []);
   assert.equal(m.comment, "smoke test 2");
   step("rating 0 and tags [] cleared them, comment kept");
+
+  // 5. move to progress with progress in one call
+  m = await call("neodb_mark_item", {
+    item_uuid: uuid,
+    shelf: "progress",
+    progress: { type: "timestamp", value: "1:02:00" },
+  });
+  assert.equal(m.shelf, "progress");
+  assert.deepEqual(m.progress, { type: "timestamp", value: "1:02:00" });
+  step("moved to progress with progress 1:02:00");
+
+  // 6. progress only: the rest of the mark is kept
+  m = await call("neodb_mark_item", {
+    item_uuid: uuid,
+    progress: { type: "percentage", value: "80" },
+  });
+  assert.deepEqual(
+    [m.shelf, m.comment, m.visibility, m.progress],
+    ["progress", "smoke test 2", "private", { type: "percentage", value: "80" }],
+  );
+  step("progress-only update kept shelf, comment and visibility");
+
+  // 7. clear progress
+  m = await call("neodb_mark_item", { item_uuid: uuid, progress: null });
+  assert.equal(m.progress, undefined);
+  step("progress null cleared it");
+
+  const history = await call("neodb_get_mark_history", { item_uuid: uuid });
+  assert.ok(history.total >= 5, `expected history entries, got ${history.total}`);
+  step(`history has ${history.total} entries`);
+
+  // 8. review: create private, edit content only, read back
+  let r = await call("neodb_save_review", {
+    item_uuid: uuid,
+    title: "smoke review",
+    content: "smoke **test**",
+    visibility: "private",
+  });
+  reviewed = true;
+  assert.deepEqual([r.title, r.visibility], ["smoke review", "private"]);
+  r = await call("neodb_save_review", { item_uuid: uuid, content: "smoke test 2" });
+  const full = await call("neodb_get_review", { item_uuid: uuid });
+  assert.deepEqual(
+    [full.title, full.content, full.visibility, full.created_time],
+    ["smoke review", "smoke test 2", "private", r.created_time],
+  );
+  step("review created, content-only edit kept title and visibility");
 } finally {
+  if (reviewed) {
+    const d = await call("neodb_delete_review", { item_uuid: uuid });
+    assert.equal(d.deleted, true);
+    const after = await call("neodb_get_review", { item_uuid: uuid });
+    assert.equal(after.reviewed, false);
+    step("deleted the review");
+  }
   if (created) {
     const d = await call("neodb_delete_mark", { item_uuid: uuid });
     assert.equal(d.deleted, true);

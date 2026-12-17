@@ -13,6 +13,7 @@ import {
   jsonResult,
   pageResult,
 } from "../format.ts";
+import { READ_ONLY } from "./common.ts";
 
 /** How long neodb_get_item waits for NeoDB to import an external URL (SPEC §6, 202 handling). */
 export interface ImportWait {
@@ -24,13 +25,6 @@ export const DEFAULT_IMPORT_WAIT: ImportWait = { intervalMs: 15_000, budgetMs: 4
 
 /** NeoDB uuids are base62, zero-padded to 22 characters. */
 const UUID_RE = /^[0-9A-Za-z]{22}$/;
-
-const READ_ONLY = {
-  readOnlyHint: true,
-  destructiveHint: false,
-  idempotentHint: true,
-  openWorldHint: true,
-} as const;
 
 export function registerCatalogTools(
   server: McpServer,

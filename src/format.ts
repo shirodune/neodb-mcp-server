@@ -18,6 +18,17 @@ export function visibilityValue(name: Visibility): number {
 export const SHELVES = ["wishlist", "progress", "complete", "dropped"] as const;
 export type Shelf = (typeof SHELVES)[number];
 
+export const PROGRESS_TYPES = [
+  "page",
+  "chapter",
+  "part",
+  "episode",
+  "track",
+  "cycle",
+  "timestamp",
+  "percentage",
+] as const;
+
 export const CATEGORIES = [
   "book",
   "movie",
@@ -62,6 +73,30 @@ export interface ApiMark {
   comment_text?: string | null;
   rating_grade?: number | null;
   tags?: string[] | null;
+}
+
+export interface ApiProgress {
+  type: string | null;
+  value: string | null;
+}
+
+export interface ApiMarkLog {
+  shelf_type: Shelf | null;
+  timestamp: string;
+  comment_text?: string | null;
+  rating_grade?: number | null;
+  progress_type?: string | null;
+  progress_value?: string | null;
+}
+
+export interface ApiReview {
+  url?: string;
+  visibility: number;
+  item: ApiItem;
+  created_time?: string | null;
+  title: string;
+  content?: string | null;
+  body?: string | null;
 }
 
 export interface ApiPage<T> {
@@ -139,7 +174,33 @@ export function compactMark(baseUrl: string, mark: ApiMark) {
   };
 }
 
-/** The list shape shared by search and shelf tools: `{items, page, pages, total, has_more}`. */
+/** `{type, value}`, or undefined when no progress is set. */
+export function compactProgress(type: string | null | undefined, value: string | null | undefined) {
+  return value ? { type: type ?? null, value } : undefined;
+}
+
+export function compactMarkLog(log: ApiMarkLog) {
+  return dropEmpty({
+    time: log.timestamp,
+    shelf: log.shelf_type ?? "removed",
+    rating: log.rating_grade || undefined,
+    comment: log.comment_text,
+    progress: compactProgress(log.progress_type, log.progress_value),
+  });
+}
+
+/** A review without its text (lists, write results). */
+export function compactReview(baseUrl: string, review: ApiReview) {
+  return {
+    item: compactItem(baseUrl, review.item),
+    title: review.title,
+    visibility: visibilityName(review.visibility),
+    created_time: review.created_time ?? null,
+    url: absoluteUrl(baseUrl, review.url) ?? null,
+  };
+}
+
+/** The list shape shared by search, shelf and review tools: `{items, page, pages, total, has_more}`. */
 export function pageResult<T, U>(page: number, data: ApiPage<T>, map: (row: T) => U) {
   return {
     items: data.data.map(map),
@@ -166,7 +227,7 @@ function truncate(text: string | null | undefined, limit: number): string | unde
 }
 
 /** Removes undefined, null, empty strings and empty arrays/objects. */
-function dropEmpty<T extends Record<string, unknown>>(obj: T): Partial<T> {
+export function dropEmpty<T extends Record<string, unknown>>(obj: T): Partial<T> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(obj)) {
     if (value === undefined || value === null || value === "") continue;
