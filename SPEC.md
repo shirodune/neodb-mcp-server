@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.17** (2026-12-17) — v0.3.0 released (M4 done). Next: see the §6 backlog.
+> Status: **v1.18** (2026-12-18) — v0.3.0 released (M4 done). M5 drafted in §6 (batch mark lookup).
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -231,6 +231,20 @@ Decisions:
 - Collection items: adding an item to a dynamic collection fails with NeoDB's 403 message; a note on an item not in the collection → 404 "Item not in collection".
 - Code layout: `src/tools/note.ts`, `tag.ts`, `collection.ts`; NeoDB-side tag/collection/note uuids use the same 22-char base62 format.
 
+### M5 (v0.4.0) — batch mark lookup [DRAFT]
+
+Scope: personal records only (D22). Fact from the API (probed read-only on neodb.social, 2026-12-17): `GET /api/me/shelf/items/{uuid,uuid,…}` (≤ 20 uuids) → the marks that exist, unordered; unmarked items are simply missing.
+
+Tools (1 new; 27 in total):
+
+| Tool | Annotations | Purpose | NeoDB endpoints |
+|------|-------------|---------|-----------------|
+| `neodb_get_marks` | read-only | My marks for up to 20 items in one call ("which of these have I read?"): `{marks: [mark], not_marked: [uuid]}`, marks in the order the uuids were given. | `GET /api/me/shelf/items/{uuids}` |
+
+Decisions:
+
+- D22 [DECIDED] The server is about the user's own records. Discovery (recommendations, similar items, trending, people/credits) is not planned.
+
 ### Backlog (not scheduled)
 
 - R2 (MCP OAuth), npm + MCP Registry publishing (D11, D16), MCPB bundle, Docker/GHCR, MCP resources/prompts.
@@ -311,7 +325,8 @@ neodb-mcp-server/
 3. M2 — MVP tools (§6) + tests + README (source, Tailscale, Cloudflare Tunnel recipes); tag `v0.1.0`. The GitHub repo stays local/private until M2 is done, then is made public. ✅ 2026-12-17
 4. M3 — Progress, reviews, mark history, library search (§6) + tests; live read checks; live write check of progress and reviews on a private mark (with the maintainer's approval); tag `v0.2.0`. ✅ 2026-12-17
 5. M4 — Notes, tags, collections (§6) + tests; live write check on private test data (with the maintainer's approval); tag `v0.3.0`. ✅ 2026-12-17
-6. Later — see the §6 backlog.
+6. M5 — Batch mark lookup (§6) + tests; live read check; tag `v0.4.0`.
+7. Later — see the §6 backlog.
 
 ## 12. Open questions
 
@@ -342,3 +357,4 @@ neodb-mcp-server/
 - 2026-12-17 — v1.15 M4 implemented: 13 tools (26 in total), 105 unit tests; live read checks pass. Live write check pending approval.
 - 2026-12-17 — v1.16 Live write check passed for M4 (note add/patch/delete, tag list-items/rename/private/delete reflected on the mark, collection create/add/re-add note/patch/remove/delete); leftover `smoke-test` tag removed; account clean.
 - 2026-12-17 — v1.17 v0.3.0 released (M4 done).
+- 2026-12-18 — v1.18 D22: personal records only, discovery not planned. M5 drafted: `neodb_get_marks` (batch mark lookup).
