@@ -1,6 +1,6 @@
 {
   "name": "neodb-mcp-server",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Unofficial MCP server for managing your NeoDB books, movies, TV, music, games and more",
   "license": "MIT",

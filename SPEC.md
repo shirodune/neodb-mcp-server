@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.11** (2026-12-17) — MVP released as v0.1.0 (M2 done). P2 implemented and verified live (M3); release v0.2.0 pending.
+> Status: **v1.12** (2026-12-17) — v0.2.0 released (M3 done: P2). Next: P3.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -275,7 +275,7 @@ neodb-mcp-server/
 1. M0 — Spec agreed. ✅ 2026-12-17
 2. M1 — Skeleton: config, client, `neodb_get_me`, stdio + HTTP, CI. ✅ 2026-12-17
 3. M2 — MVP tools (§6) + tests + README (source, Tailscale, Cloudflare Tunnel recipes); tag `v0.1.0`. The GitHub repo stays local/private until M2 is done, then is made public. ✅ 2026-12-17
-4. M3 — P2 tools (§6) + tests; live read checks; live write check of progress and reviews on a private mark (with the maintainer's approval); tag `v0.2.0`.
+4. M3 — P2 tools (§6) + tests; live read checks; live write check of progress and reviews on a private mark (with the maintainer's approval); tag `v0.2.0`. ✅ 2026-12-17
 5. M4+ — P3/P4 per §6; Docker/GHCR; npm + MCP Registry (D11, D16); R2.
 
 ## 12. Open questions
@@ -301,3 +301,4 @@ neodb-mcp-server/
 - 2026-12-17 — v1.9 D18 (progress folded into mark tools) and D19 (ship library search with 503 hint) decided.
 - 2026-12-17 — v1.10 P2 implemented: 6 new tools + progress in mark tools; 79 unit tests; live read checks pass (library search answers 503 on neodb.social, hint verified). Live write check pending approval.
 - 2026-12-17 — v1.11 Live write check passed for P2 (progress set with a shelf move, progress-only update keeps the mark, progress null clears, history grows, review create/content-only edit/delete); test mark and review removed.
+- 2026-12-17 — v1.12 v0.2.0 released (M3 done).
