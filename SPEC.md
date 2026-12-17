@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.8** (2026-12-17) — MVP released as v0.1.0 (M2 done). P2 implemented and verified live (M3); release v0.2.0 pending.
+> Status: **v1.11** (2026-12-17) — MVP released as v0.1.0 (M2 done). P2 implemented and verified live (M3); release v0.2.0 pending.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
