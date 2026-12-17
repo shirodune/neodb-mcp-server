@@ -54,4 +54,4 @@ pnpm smoke [http]     # live read-only check against NEODB_URL using .env (after
 ## Commits
 
 - Small, focused commits with imperative English subjects. Run `pnpm check` first.
-- The GitHub repo stays private/local until the MVP (SPEC M2) is done.
+- Repo: https://github.com/shirodune/neodb-mcp-server (public). Push to `main` only when the maintainer asks.
