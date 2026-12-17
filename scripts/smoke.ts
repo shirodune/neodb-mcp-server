@@ -44,14 +44,35 @@ if (mode === "http") {
 try {
   const { tools } = await client.listTools();
   console.error(`tools: ${tools.map((t) => t.name).join(", ")}`);
-  const me = await client.callTool({ name: "neodb_get_me", arguments: {} });
-  assert.ok(!me.isError, `neodb_get_me failed: ${JSON.stringify(me.content)}`);
-  const text = (me.content as Array<{ text: string }>)[0]?.text ?? "";
-  assert.ok(!text.includes(token), "token leaked into output");
-  const data = JSON.parse(text) as { username: string; preferences: unknown };
+
+  const call = async (name: string, args: Record<string, unknown>) => {
+    const result = await client.callTool({ name, arguments: args });
+    const text = (result.content as Array<{ text: string }>)[0]?.text ?? "";
+    assert.ok(!text.includes(token), `token leaked into ${name} output`);
+    assert.ok(!result.isError, `${name} failed: ${text}`);
+    return JSON.parse(text);
+  };
+
+  const me = await call("neodb_get_me", {});
+  console.error(`neodb_get_me: user=${me.username} prefs=${JSON.stringify(me.preferences)}`);
+
+  const search = await call("neodb_search_catalog", { query: "Arrival", category: "movie" });
+  assert.ok(search.items.length > 0, "search returned no items");
   console.error(
-    `neodb_get_me ok: user=${data.username} preferences=${JSON.stringify(data.preferences)}`,
+    `neodb_search_catalog: ${search.items.length} items, first="${search.items[0].title}"`,
   );
+
+  const byUrl = await call("neodb_get_item", { ref: "https://www.imdb.com/title/tt2543164/" });
+  const byUuid = await call("neodb_get_item", { ref: byUrl.uuid });
+  assert.equal(byUuid.uuid, byUrl.uuid);
+  console.error(`neodb_get_item: ${byUrl.title} (${byUrl.year}) by ${byUrl.creators?.join(", ")}`);
+
+  const mark = await call("neodb_get_mark", { item_uuid: byUrl.uuid });
+  console.error(`neodb_get_mark: marked=${mark.marked}`);
+
+  const shelf = await call("neodb_list_shelf", { shelf: "complete" });
+  console.error(`neodb_list_shelf(complete): total=${shelf.total}`);
+
   console.error(`smoke (${mode}) passed`);
 } finally {
   await client.close();

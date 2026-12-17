@@ -46,6 +46,15 @@ export class NeoDBClient {
   }
 
   async request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
+    return (await this.send<T>(method, path, options)).data;
+  }
+
+  /** Like request(), but also returns the HTTP status (e.g. to tell 202 Accepted from 200). */
+  async send<T>(
+    method: string,
+    path: string,
+    options: RequestOptions = {},
+  ): Promise<{ status: number; data: T }> {
     const url = new URL(path, this.baseUrl);
     for (const [key, value] of Object.entries(options.query ?? {})) {
       if (value !== undefined) url.searchParams.set(key, String(value));
@@ -86,9 +95,8 @@ export class NeoDBClient {
     if (!response.ok) {
       throw new NeoDBError(response.status, await this.#errorMessage(response));
     }
-    if (response.status === 204) return undefined as T;
-    const text = await response.text();
-    return (text ? JSON.parse(text) : undefined) as T;
+    const text = response.status === 204 ? "" : await response.text();
+    return { status: response.status, data: (text ? JSON.parse(text) : undefined) as T };
   }
 
   async #errorMessage(response: Response): Promise<string> {

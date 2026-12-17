@@ -1,0 +1,91 @@
+{
+  "id": "https://neodb.social/album/2JijjtZBJhIH8uahKKKQtz",
+  "type": "Album",
+  "uuid": "2JijjtZBJhIH8uahKKKQtz",
+  "url": "/album/2JijjtZBJhIH8uahKKKQtz",
+  "api_url": "/api/album/2JijjtZBJhIH8uahKKKQtz",
+  "category": "music",
+  "parent_uuid": null,
+  "display_title": "OK Computer",
+  "external_resources": [
+    {
+      "url": "https://music.douban.com/subject/1394653/"
+    },
+    {
+      "url": "https://bridge.neodb.net/catalog/music/mbReleaseId-3c8cbdc8-555f-3987-8f03-6baf9488d1b0"
+    },
+    {
+      "url": "https://neodb.deadvey.com/album/6t8tN1J6VL7P5ANYkf6tVX"
+    },
+    {
+      "url": "https://www.discogs.com/master/21491"
+    },
+    {
+      "url": "https://musicbrainz.org/release/ad0e6676-3e55-4bd6-a9ed-7f6424fd46f6"
+    },
+    {
+      "url": "https://bridge.neodb.net/catalog/music/mbReleaseId-ad0e6676-3e55-4bd6-a9ed-7f6424fd46f6"
+    },
+    {
+      "url": "https://musicbrainz.org/release/3c8cbdc8-555f-3987-8f03-6baf9488d1b0"
+    },
+    {
+      "url": "https://musicbrainz.org/release-group/b1392450-e666-3926-a536-22c65f834433"
+    }
+  ],
+  "credits": [
+    {
+      "role": "artist",
+      "name": "Radiohead",
+      "character_name": "",
+      "person_url": "/api/people/6UeoGDMR02lWugCmuz2Uwf"
+    },
+    {
+      "role": "record_label",
+      "name": "Capitol",
+      "character_name": "",
+      "person_url": null
+    },
+    {
+      "role": "record_label",
+      "name": "Parlophone",
+      "character_name": "",
+      "person_url": null
+    }
+  ],
+  "title": "OK Computer",
+  "description": "Radiohead's third studio album, produced by Nigel Godrich.\n\nRelease dates:\nJapan - May 21, 1997\nUK - June 16, 1997\nUS - July 1, 1997",
+  "cover_image_url": "https://neodb.social/m/album/2021/09/15b7c2da05-75f9-4d79-a1af-ec3025467aec.jpg",
+  "rating": 9.3,
+  "rating_count": 512,
+  "tags": [
+    "1990s",
+    "1997",
+    "alternative rock",
+    "brit pop",
+    "britpop",
+    "radiohead",
+    "rock",
+    "uk",
+    "摇滚",
+    "经典",
+    "英伦",
+    "英伦摇滚",
+    "英国",
+    "英式",
+    "迷噪致幻剂"
+  ],
+  "brief": "Radiohead's third studio album, produced by Nigel Godrich.\n\nRelease dates:\nJapan - May 21, 1997\nUK - June 16, 1997\nUS - July 1, 1997",
+  "genre": ["rock"],
+  "artist": ["Radiohead"],
+  "company": ["Capitol", "Parlophone"],
+  "length": 3207,
+  "duration": 3207000,
+  "release_date": "1997-05-21",
+  "album_type": ["album"],
+  "media_format": ["cd"],
+  "language": [],
+  "track_list": "1. Airbag\r\n2. Paranoid Android\r\n3. Subterranean Homesick Alien\r\n4. Exit Music (For a Film)\r\n5. Let Down\r\n6. Karma Police\r\n7. Fitter Happier\r\n8. Electioneering\r\n9. Climbing up the Walls\r\n10. No Surpris",
+  "media": "cd",
+  "barcode": "0724385522925"
+}

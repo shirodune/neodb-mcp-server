@@ -1,0 +1,131 @@
+{
+  "id": "https://neodb.social/tv/season/1mXAyR60koQYq5kCM31SjN",
+  "type": "TVSeason",
+  "uuid": "1mXAyR60koQYq5kCM31SjN",
+  "url": "/tv/season/1mXAyR60koQYq5kCM31SjN",
+  "api_url": "/api/tv/season/1mXAyR60koQYq5kCM31SjN",
+  "category": "tv",
+  "parent_uuid": "5QjxyOiGAJX5gpzpEmv72U",
+  "display_title": "Breaking Bad Season 1",
+  "external_resources": [
+    {
+      "url": "https://eggplant.place/tv/season/6UZ8REyScE3OLlmJG68n3i"
+    },
+    {
+      "url": "https://movie.douban.com/subject/2373195/"
+    },
+    {
+      "url": "https://www.themoviedb.org/tv/1396/season/1"
+    },
+    {
+      "url": "https://bgm.tv/subject/5337"
+    },
+    {
+      "url": "https://bridge.neodb.net/catalog/tv_season/tmdbId-1396-season-1"
+    },
+    {
+      "url": "https://dev.moviebuff.social/tv/show/7/season/1/"
+    },
+    {
+      "url": "https://thetvdb.com/dereferrer/season/30272"
+    }
+  ],
+  "credits": [
+    {
+      "role": "director",
+      "name": "Adam Bernstein",
+      "character_name": "",
+      "person_url": "/api/people/5tlVVgLf2SlbxHMpCeQPds"
+    },
+    {
+      "role": "director",
+      "name": "文斯·吉里根",
+      "character_name": "",
+      "person_url": null
+    },
+    {
+      "role": "director",
+      "name": "翠西亚·布洛克",
+      "character_name": "",
+      "person_url": null
+    },
+    {
+      "role": "director",
+      "name": "蒂姆·亨特",
+      "character_name": "",
+      "person_url": null
+    },
+    {
+      "role": "director",
+      "name": "吉姆·麦凯",
+      "character_name": "",
+      "person_url": null
+    },
+    {
+      "role": "actor",
+      "name": "布莱恩·科兰斯顿",
+      "character_name": "",
+      "person_url": null
+    },
+    {
+      "role": "actor",
+      "name": "Aaron Paul",
+      "character_name": "",
+      "person_url": "/api/people/58fcSyOj9C79l97kSACdT9"
+    },
+    {
+      "role": "actor",
+      "name": "Anna Gunn",
+      "character_name": "",
+      "person_url": "/api/people/5AQghWKHhKn2O9pP7Mq0Vi"
+    }
+  ],
+  "title": "Breaking Bad Season 1",
+  "description": "High school chemistry teacher Walter White's life is suddenly transformed by a dire medical diagnosis. Street-savvy former student Jesse Pinkman \"teaches\" Walter a new trade.",
+  "cover_image_url": "https://neodb.social/m/movie/2022/11/14f96934e0-2e5b-4065-886a-e84096965199.jpeg",
+  "rating": 8.9,
+  "rating_count": 1222,
+  "tags": [
+    "2000s",
+    "2008",
+    "2020",
+    "amc",
+    "tv",
+    "人性",
+    "剧",
+    "剧情",
+    "剧集",
+    "家庭",
+    "悬疑",
+    "毒品",
+    "犯罪",
+    "电视剧",
+    "绝命毒师"
+  ],
+  "brief": "High school chemistry teacher Walter White's life is suddenly transformed by a dire medical diagnosis. Street-savvy former student Jesse Pinkman \"teaches\" Walter a new trade.",
+  "season_number": 1,
+  "orig_title": "Breaking Bad",
+  "director": [
+    "Adam Bernstein",
+    "文斯·吉里根",
+    "翠西亚·布洛克",
+    "蒂姆·亨特",
+    "吉姆·麦凯",
+    "布朗温·休斯"
+  ],
+  "playwright": ["文斯·吉里根", "Patty Lin", "乔治·马斯塔斯", "Peter Gould"],
+  "actor": ["布莱恩·科兰斯顿", "Aaron Paul", "Anna Gunn", "Dean Norris", "贝琪·勃兰特"],
+  "producer": [],
+  "genre": ["drama", "crime"],
+  "language": ["en", "es"],
+  "origin_country": ["US"],
+  "release_date": "2008-01-20",
+  "year": 2008,
+  "official_site": "http://www.amctv.com/originals/breakingbad",
+  "site": "http://www.amctv.com/originals/breakingbad",
+  "length": null,
+  "duration": null,
+  "episode_count": 7,
+  "area": ["US"],
+  "imdb": "tt0903747"
+}

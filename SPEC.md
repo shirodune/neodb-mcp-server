@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.2** (2026-12-17) — M1 done; M2 in progress.
+> Status: **v1.3** (2026-12-17) — M1 done; M2 in progress.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -117,9 +117,10 @@ claude mcp add --transport http neodb https://mybox.tailnet.ts.net/mcp --header 
 
 Common rules:
 
-- Items are always returned in a compact shape: `{uuid, category, title, year?, creators?, rating?, rating_count?, url}` (description truncated, absolute URLs).
-- Marks: `{item, shelf, rating, comment, tags, visibility, created_time}` with human-readable enums (`"wishlist"`, `"public"`) instead of numbers.
-- Lists return `{items, page, has_more}`.
+- Compact item: `{uuid, category, type, title, original_title?, year?, creators?, rating?, rating_count?, url}`. `title` is NeoDB's `display_title`; `original_title` only when it differs; `year` from `year` / `pub_year` / `release_year` / `release_date`; `creators` = up to 3 names from credits with a primary role (author, director, artist, developer, host); `rating` is the 0–10 community average; `url` is absolute.
+- `neodb_get_item` adds `description` (≤ 500 chars, from `description` or `brief`), `genre`, `tags` (≤ 10), `external_urls`, and a `details` object with whichever of these exist: `isbn, pages, publisher, developer, platform, release_date, duration, imdb, language, origin_country, album_type, season_number, episode_count`.
+- Mark: `{item, shelf, rating, comment, tags, visibility, created_time}` with human-readable enums (`"wishlist"`, `"public"`) instead of numbers; `rating` is the user's 1–10 grade or null.
+- Lists return `{items, page, pages, total, has_more}`; `total` is NeoDB's `count` (an estimate for search).
 - Write tools never set `post_to_fediverse` unless explicitly asked (D13).
 - New marks use the user's `default_visibility` unless `visibility` is given (D12); existing marks keep their visibility.
 
@@ -132,6 +133,21 @@ Common rules:
 | `neodb_get_mark` | read-only | My mark for one item (or "not marked"). | `GET /api/me/shelf/item/{uuid}` |
 | `neodb_mark_item` | write, idempotent | Create or update a mark. **Patch semantics**: only provided fields change (server reads existing mark and merges). Params: `item_uuid`, `shelf?`, `rating?` (1–10, `0`=clear), `comment?`, `tags?`, `visibility?`, `created_time?`, `post_to_fediverse?` (default false). | `GET` + `POST /api/me/shelf/item/{uuid}` |
 | `neodb_delete_mark` | write, destructive | Remove my mark for an item. | `DELETE /api/me/shelf/item/{uuid}` |
+
+Tool details:
+
+- `neodb_search_catalog(query, category?, page=1)`: `category` ∈ `book, movie, tv, music, game, podcast, performance`. Searches only what the instance already knows; description tells the model to use `neodb_get_item` with an external URL when search finds nothing.
+- `neodb_get_item(ref)`: `ref` is a NeoDB uuid, a NeoDB item URL (any instance) or a supported external URL. All three go through `GET /api/catalog/fetch?url=…`: a bare uuid is turned into `<instance>/book/<uuid>` (verified 2026-12-17: NeoDB resolves instance item URLs by uuid whatever the category segment; bare uuids get 422). The 302 to the item's `api_url` is followed automatically.
+- `neodb_list_shelf(shelf, category?, page=1, page_size=20 (max 50))`.
+- `neodb_get_mark(item_uuid)`: 404 → `{item_uuid, marked: false}` (not an error).
+- `neodb_mark_item` merge rules (because NeoDB's POST replaces the whole mark):
+  1. Read the current mark (404 = none). A new mark requires `shelf`.
+  2. Each field = given value, else current value, else default (`rating` 0 = none, `comment` "", `tags` [], `visibility` = user's `default_visibility`).
+  3. `rating: 0`, `comment: ""`, `tags: []` clear the field.
+  4. `created_time`: given value; else the current mark's time if the shelf is unchanged (so editing a comment does not move the mark to "now"); else omitted (NeoDB uses now).
+  5. POST, then read the mark back and return it.
+- `neodb_delete_mark(item_uuid)`: 404 → error "not marked". Returns `{item_uuid, deleted: true}`.
+- `NEODB_READ_ONLY=true` → `neodb_mark_item` and `neodb_delete_mark` are not registered.
 
 \* [DECIDED] Import stays inside `neodb_get_item` (one tool for any identifier). With an external URL it may create a catalog entry on the instance — a side effect on the shared catalog, not on user data — so it is annotated `readOnlyHint: true` and the description states this.
 
@@ -247,3 +263,4 @@ neodb-mcp-server/
 - 2026-12-17 — v1.0 D4, D6–D9 decided; MVP distribution = source + Docker/GHCR (D17); npm deferred; `ALLOWED_HOSTS`, Tailscale and Cloudflare Tunnel recipes. M0 done.
 - 2026-12-17 — v1.1 M1 details: `neodb_get_me` output (no email), HTTP token not pre-verified, `ALLOWED_HOSTS` keeps localhost, `server.ts` in layout; AGENTS.md added.
 - 2026-12-17 — v1.2 M1 done; Host forwarding verified for Tailscale, pending for Cloudflare Tunnel.
+- 2026-12-17 — v1.3 M2 tool details from live API probing: compact shapes, uuid resolution via catalog/fetch, mark merge rules, list pagination shape.

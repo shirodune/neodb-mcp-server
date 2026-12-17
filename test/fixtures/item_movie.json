@@ -1,0 +1,113 @@
+{
+  "id": "https://neodb.social/movie/2rFzXaThldylZrWVMG0TcS",
+  "type": "Movie",
+  "uuid": "2rFzXaThldylZrWVMG0TcS",
+  "url": "/movie/2rFzXaThldylZrWVMG0TcS",
+  "api_url": "/api/movie/2rFzXaThldylZrWVMG0TcS",
+  "category": "movie",
+  "parent_uuid": null,
+  "display_title": "Arrival",
+  "external_resources": [
+    {
+      "url": "https://www.themoviedb.org/movie/329865"
+    },
+    {
+      "url": "https://movie.douban.com/subject/21324900/"
+    },
+    {
+      "url": "https://minreol.dk/movie/0DYKi7H7rwM0DoswoOvLEk"
+    },
+    {
+      "url": "https://eggplant.place/movie/56bcwGdXU0TFmx1l6XttYE"
+    },
+    {
+      "url": "https://neodb.ontomy.tv/movie/3hOgQqkb1dPat862y30rFP"
+    },
+    {
+      "url": "https://www.imdb.com/title/tt2543164/"
+    },
+    {
+      "url": "https://bridge.neodb.net/catalog/movie/imdbId-tt2543164"
+    },
+    {
+      "url": "https://www.wikidata.org/wiki/Q20382729"
+    }
+  ],
+  "credits": [
+    {
+      "role": "director",
+      "name": "Denis Villeneuve",
+      "character_name": "",
+      "person_url": "/api/people/3U5I8fv8CISlfEqmBX85MP"
+    },
+    {
+      "role": "actor",
+      "name": "Amy Adams",
+      "character_name": "",
+      "person_url": "/api/people/2V9TChzt1l8Y5i8pQbEFud"
+    },
+    {
+      "role": "actor",
+      "name": "Jeremy Renner",
+      "character_name": "",
+      "person_url": "/api/people/4OKwVQ5cPf37pncPgvzDeq"
+    },
+    {
+      "role": "actor",
+      "name": "Forest Whitaker",
+      "character_name": "",
+      "person_url": "/api/people/0Wr9IW28ZqCaDLVmtOoqHi"
+    }
+  ],
+  "title": "Arrival",
+  "description": "Taking place after alien crafts land around the world, an expert linguist is recruited by the military to determine whether they come in peace or are a threat.",
+  "cover_image_url": "https://neodb.social/m/movie/2021/09/1315e67ad0-aa9b-409d-a955-ef130beeadb7.jpg",
+  "rating": 7.8,
+  "rating_count": 2134,
+  "tags": [
+    "2010s",
+    "2016",
+    "2017",
+    "denisvilleneuve",
+    "丹尼斯 维伦纽瓦",
+    "人性",
+    "人生",
+    "剧情",
+    "外星人",
+    "太空",
+    "奇幻",
+    "小说改编",
+    "悬疑",
+    "惊悚",
+    "星际"
+  ],
+  "brief": "Taking place after alien crafts land around the world, an expert linguist is recruited by the military to determine whether they come in peace or are a threat.",
+  "orig_title": "Arrival",
+  "director": ["Denis Villeneuve"],
+  "playwright": ["Eric Heisserer", "姜峯楠"],
+  "actor": ["Amy Adams", "Jeremy Renner", "Forest Whitaker", "Michael Stuhlbarg", "Tzi Ma"],
+  "producer": [
+    "Glen Basner",
+    "Eric Heisserer",
+    "Shawn Levy",
+    "Karen Lunder",
+    "Dan Levine",
+    "Milan Popelka",
+    "Stan Wlodkowski",
+    "David Linde",
+    "Tory Metzger",
+    "Aaron Ryder",
+    "Dan Cohen"
+  ],
+  "genre": ["drama", "sci-fi"],
+  "language": ["en", "ru", "cmn"],
+  "origin_country": ["US", "CA"],
+  "release_date": "2016-09-01",
+  "year": 2016,
+  "official_site": "http://www.arrivalmovie.com",
+  "site": "http://www.arrivalmovie.com",
+  "length": 6960,
+  "duration": "1h 56m",
+  "area": ["US", "CA"],
+  "imdb": "tt2543164"
+}

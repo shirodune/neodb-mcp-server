@@ -1,0 +1,79 @@
+{
+  "id": "https://neodb.social/game/5rrQab2d2xhxGWrjJOZUs0",
+  "type": "Game",
+  "uuid": "5rrQab2d2xhxGWrjJOZUs0",
+  "url": "/game/5rrQab2d2xhxGWrjJOZUs0",
+  "api_url": "/api/game/5rrQab2d2xhxGWrjJOZUs0",
+  "category": "game",
+  "parent_uuid": null,
+  "display_title": "The Legend of Zelda: Breath of the Wild",
+  "external_resources": [
+    {
+      "url": "https://www.douban.com/game/26817171/"
+    },
+    {
+      "url": "https://eggplant.place/game/56ZQmxG4g0dam3wi8bEvjT"
+    },
+    {
+      "url": "https://eggplant.place/game/06biLIlceA5BRPemT8PAj3"
+    },
+    {
+      "url": "https://www.wikidata.org/wiki/Q17185964"
+    },
+    {
+      "url": "https://bgm.tv/subject/62229"
+    },
+    {
+      "url": "https://bridge.neodb.net/catalog/video_game/igdbId-7346"
+    },
+    {
+      "url": "https://www.igdb.com/games/the-legend-of-zelda-breath-of-the-wild"
+    }
+  ],
+  "credits": [
+    {
+      "role": "developer",
+      "name": "Nintendo",
+      "character_name": "",
+      "person_url": "/api/people/7Bnr7Vsu8HAMjE5YTLsVNM"
+    },
+    {
+      "role": "publisher",
+      "name": "任天堂",
+      "character_name": "",
+      "person_url": null
+    }
+  ],
+  "title": "The Legend of Zelda: Breath of the Wild",
+  "description": "Forget everything you know about The Legend of Zelda games. Step into a world of discovery, exploration, and adventure in The Legend of Zelda: Breath of the Wild, a boundary-breaking new game in the acclaimed series. Travel across vast fields, through forests, and to mountain peaks as you discover what has become of the kingdom of Hyrule in this stunning Open-Air Adventure.",
+  "cover_image_url": "https://neodb.social/m/game/2022/06/01416bcdd8-d4e9-4ec3-bdcf-695a81a0e101.jpg",
+  "rating": 9.7,
+  "rating_count": 830,
+  "tags": [
+    "2017",
+    "arpg",
+    "nintendo",
+    "nintendoswitch",
+    "ns",
+    "rpg",
+    "switch",
+    "zelda",
+    "任天堂",
+    "冒险",
+    "塞尔达传说",
+    "开放世界",
+    "日本",
+    "沙盒",
+    "神作"
+  ],
+  "brief": "Forget everything you know about The Legend of Zelda games. Step into a world of discovery, exploration, and adventure in The Legend of Zelda: Breath of the Wild, a boundary-breaking new game in the acclaimed series. Travel across vast fields, through forests, and to mountain peaks as you discover what has become of the kingdom of Hyrule in this stunning Open-Air Adventure.",
+  "genre": ["AAVG"],
+  "developer": ["Nintendo"],
+  "publisher": ["任天堂"],
+  "platform": ["switch", "wiiu"],
+  "language": [],
+  "release_type": null,
+  "release_date": "2017-03-03",
+  "official_site": "http://www.zelda.com/breath-of-the-wild/",
+  "release_year": 2017
+}

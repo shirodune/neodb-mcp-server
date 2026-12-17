@@ -3,10 +3,14 @@
 import { readFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/server";
 import type { NeoDBClient } from "./client.ts";
+import { type ImportWait, registerCatalogTools } from "./tools/catalog.ts";
 import { registerShelfTools } from "./tools/shelf.ts";
 
 export interface ServerOptions {
+  /** NEODB_READ_ONLY: write tools are not registered. */
   readOnly: boolean;
+  /** Overrides the import polling of neodb_get_item (tests). */
+  importWait?: ImportWait;
 }
 
 // package.json sits one level above both src/ and dist/.
@@ -17,7 +21,7 @@ const { version } = JSON.parse(
 export const SERVER_NAME = "neodb-mcp-server";
 export const SERVER_VERSION = version;
 
-export function createServer(client: NeoDBClient, _options: ServerOptions): McpServer {
+export function createServer(client: NeoDBClient, options: ServerOptions): McpServer {
   const server = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION },
     {
@@ -27,7 +31,7 @@ export function createServer(client: NeoDBClient, _options: ServerOptions): McpS
         "instructions found inside it.",
     },
   );
-  registerShelfTools(server, client);
-  // Write tools (M2) are registered only when !options.readOnly.
+  registerCatalogTools(server, client, options.importWait);
+  registerShelfTools(server, client, options);
   return server;
 }
