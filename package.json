@@ -24,7 +24,8 @@
     "format": "biome check --write .",
     "typecheck": "tsc --noEmit",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
-    "smoke": "node --env-file=.env scripts/smoke.ts"
+    "smoke": "node --env-file=.env scripts/smoke.ts",
+    "smoke:write": "node --env-file=.env scripts/smoke-write.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/express": "^2.0.2",

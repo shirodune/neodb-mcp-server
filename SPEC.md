@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.3** (2026-12-17) — M1 done; M2 in progress.
+> Status: **v1.4** (2026-12-17) — M1 done; M2 in progress (pending: live write check, CI/image on GitHub, tag v0.1.0).
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -264,3 +264,4 @@ neodb-mcp-server/
 - 2026-12-17 — v1.1 M1 details: `neodb_get_me` output (no email), HTTP token not pre-verified, `ALLOWED_HOSTS` keeps localhost, `server.ts` in layout; AGENTS.md added.
 - 2026-12-17 — v1.2 M1 done; Host forwarding verified for Tailscale, pending for Cloudflare Tunnel.
 - 2026-12-17 — v1.3 M2 tool details from live API probing: compact shapes, uuid resolution via catalog/fetch, mark merge rules, list pagination shape.
+- 2026-12-17 — v1.4 README, LICENSE, Dockerfile (node:26-alpine, multi-arch) and GHCR workflow added; image build steps verified outside Docker (no Docker on the dev machine), CI builds the image.
