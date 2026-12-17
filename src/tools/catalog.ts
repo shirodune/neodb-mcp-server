@@ -22,7 +22,8 @@ export interface ImportWait {
 
 export const DEFAULT_IMPORT_WAIT: ImportWait = { intervalMs: 15_000, budgetMs: 45_000 };
 
-const UUID_RE = /^[0-9A-Za-z]{16,32}$/;
+/** NeoDB uuids are base62, zero-padded to 22 characters. */
+const UUID_RE = /^[0-9A-Za-z]{22}$/;
 
 const READ_ONLY = {
   readOnlyHint: true,
@@ -42,7 +43,7 @@ export function registerCatalogTools(
       title: "Search NeoDB catalog",
       description:
         "Search books, movies, TV, music, games, podcasts and performances in the NeoDB catalog by text. " +
-        "Returns compact items with uuid (use it with neodb_get_item, neodb_get_mark, neodb_mark_item). " +
+        "Returns compact items with uuid, which the other neodb_* tools take. " +
         "Only finds items already known to this NeoDB instance: if nothing matches, ask for (or use) a link " +
         "from Douban, IMDb, TMDB, Goodreads, Steam, Spotify, Bangumi etc. and call neodb_get_item with it.",
       inputSchema: z.strictObject({
@@ -86,11 +87,12 @@ export function registerCatalogTools(
     async ({ ref }, ctx) => {
       const url = toFetchUrl(client.baseUrl, ref);
       const signal = ctx.mcpReq.signal;
-      const deadline = Date.now() + importWait.budgetMs;
-      for (;;) {
+      // Fetch at 0, interval, 2×interval, … up to budget (default: 0, 15, 30, 45 s).
+      const retries = Math.floor(importWait.budgetMs / importWait.intervalMs);
+      for (let attempt = 0; ; attempt++) {
         const { status, data } = await fetchItem(client, url, signal);
         if (status !== 202) return jsonResult(itemDetail(client.baseUrl, data as ApiItem));
-        if (Date.now() + importWait.intervalMs > deadline) {
+        if (attempt >= retries) {
           return jsonResult({
             status: "pending",
             retry_after_seconds: Math.round(importWait.intervalMs / 1000),

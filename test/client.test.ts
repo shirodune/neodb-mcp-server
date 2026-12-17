@@ -38,8 +38,11 @@ describe("NeoDBClient", () => {
   });
 
   it.each([
-    [401, /rejected the access token.*https:\/\/neodb\.test\/developer\//],
-    [403, /full access/],
+    [
+      401,
+      /invalid or revoked, or it is read-only.*https:\/\/neodb\.test\/account\/preferences\/apps\/create/,
+    ],
+    [403, /Permission denied/],
     [404, /Not found.*NeoDB said: Item not found/],
     [429, /rate limit/],
     [502, /server error/],
@@ -52,6 +55,11 @@ describe("NeoDBClient", () => {
     expect((error as NeoDBError).status).toBe(status);
     expect((error as Error).message).toMatch(pattern);
     expect((error as Error).message).not.toContain(TOKEN);
+  });
+
+  it("turns non-JSON success bodies into a NeoDBError", async () => {
+    const { neodb } = client({ "GET /api/me": () => new Response("<html>login</html>") });
+    await expect(neodb.get("/api/me")).rejects.toThrow(/non-JSON response.*NEODB_URL/);
   });
 
   it("reports network failures with a hint", async () => {

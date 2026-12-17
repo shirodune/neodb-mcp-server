@@ -16,7 +16,7 @@ describe("loadConfig", () => {
 
   it("requires a token in stdio mode, with a hint where to get one", () => {
     expect(() => loadConfig({ NEODB_URL: "https://eggplant.place" })).toThrow(
-      /NEODB_TOKEN is not set.*https:\/\/eggplant\.place\/developer\//,
+      /NEODB_TOKEN is not set.*https:\/\/eggplant\.place\/account\/preferences\/apps\/create/,
     );
   });
 

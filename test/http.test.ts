@@ -13,12 +13,12 @@ let server: Server | undefined;
 afterEach(() => server?.close());
 
 /** Starts the real HTTP app on a random localhost port; NeoDB itself is stubbed. */
-async function start(allowedHosts: string[] = []) {
+async function start(allowedHosts: string[] = [], host = "127.0.0.1") {
   const neodb = stubFetch({
     "GET /api/me": () => me,
     "GET /api/me/preference": () => preference,
   });
-  const app = createHttpApp({ host: "127.0.0.1", allowedHosts }, (token) =>
+  const app = createHttpApp({ host, allowedHosts }, (token) =>
     createServer(new NeoDBClient({ baseUrl: BASE_URL, token, fetch: neodb.fetch }), {
       readOnly: false,
     }),
@@ -78,24 +78,31 @@ describe("HTTP transport", () => {
     expect(res.headers.get("www-authenticate")).toMatch(/^Bearer/);
   });
 
-  it("uses each request's bearer token for NeoDB calls", async () => {
+  it("uses each client's own bearer token for NeoDB calls", async () => {
     const { url, neodbCalls } = await start();
-    const client = new Client(
-      { name: "t", version: "0" },
-      { versionNegotiation: { mode: "auto" } },
-    );
-    await client.connect(
-      new StreamableHTTPClientTransport(new URL(url), {
-        requestInit: { headers: { Authorization: "Bearer user-token-A" } },
-      }),
-    );
-    const result = await client.callTool({ name: "neodb_get_me", arguments: {} });
-    expect(resultJson(result)).toMatchObject({ username: "alice" });
-    expect(neodbCalls.map((c) => c.headers.get("authorization"))).toEqual([
-      "Bearer user-token-A",
-      "Bearer user-token-A",
-    ]);
-    await client.close();
+    const connectAs = async (token: string) => {
+      const client = new Client(
+        { name: "t", version: "0" },
+        { versionNegotiation: { mode: "auto" } },
+      );
+      await client.connect(
+        new StreamableHTTPClientTransport(new URL(url), {
+          requestInit: { headers: { Authorization: `Bearer ${token}` } },
+        }),
+      );
+      return client;
+    };
+    const a = await connectAs("user-token-A");
+    const b = await connectAs("user-token-B");
+    const resultA = await a.callTool({ name: "neodb_get_me", arguments: {} });
+    const callsAfterA = neodbCalls.length;
+    await b.callTool({ name: "neodb_get_me", arguments: {} });
+    expect(resultJson(resultA)).toMatchObject({ username: "alice" });
+    const auth = neodbCalls.map((c) => c.headers.get("authorization"));
+    expect(new Set(auth.slice(0, callsAfterA))).toEqual(new Set(["Bearer user-token-A"]));
+    expect(new Set(auth.slice(callsAfterA))).toEqual(new Set(["Bearer user-token-B"]));
+    await a.close();
+    await b.close();
   });
 
   it("rejects unknown Host headers (DNS rebinding protection)", async () => {
@@ -110,6 +117,14 @@ describe("HTTP transport", () => {
     expect(viaTailnet.status).toBe(200);
     const viaLocalhost = await post(url, { Authorization: "Bearer t" });
     expect(viaLocalhost.status).toBe(200);
+  });
+
+  it("validates Host even when bound to all interfaces without ALLOWED_HOSTS", async () => {
+    const { url } = await start([], "0.0.0.0");
+    const res = await post(url, { Authorization: "Bearer t", Host: "evil.example.com" });
+    expect(res.status).toBe(403);
+    const local = await post(url, { Authorization: "Bearer t" });
+    expect(local.status).toBe(200);
   });
 
   it("matches ALLOWED_HOSTS regardless of port (tailscale serve sends host:port)", async () => {

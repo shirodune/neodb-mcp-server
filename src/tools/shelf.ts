@@ -42,7 +42,10 @@ const SHELF_HELP =
 const itemUuid = z
   .string()
   .trim()
-  .regex(/^[0-9A-Za-z]{16,32}$/, "Expected a NeoDB item uuid such as 2rFzXaThldylZrWVMG0TcS")
+  .regex(
+    /^[0-9A-Za-z]{22}$/,
+    "Expected a 22-character NeoDB item uuid such as 2rFzXaThldylZrWVMG0TcS",
+  )
   .describe("NeoDB item uuid (from neodb_search_catalog or neodb_get_item)");
 
 export function registerShelfTools(
@@ -152,8 +155,9 @@ export function registerShelfTools(
         "Create or update the user's mark for an item: put it on a shelf, rate it, comment, tag it. " +
         "Only the fields you pass change; the rest of an existing mark is kept. " +
         "A new mark needs `shelf`. Clear a field with rating 0, comment '' or tags []. " +
-        "Visibility defaults to the existing mark's, else the user's default. Nothing is posted to the " +
-        "fediverse unless post_to_fediverse is true — set it only when the user asks to share.",
+        "Visibility defaults to the existing mark's, else the user's default; the mark appears on NeoDB " +
+        "(and to the user's fediverse followers) according to it. It is cross-posted to the user's linked " +
+        "Mastodon/Threads/Bluesky accounts only if post_to_fediverse is true — set that only when asked.",
       inputSchema: z.strictObject({
         item_uuid: itemUuid,
         shelf: z.enum(SHELVES).optional().describe(SHELF_HELP),
@@ -180,7 +184,9 @@ export function registerShelfTools(
         post_to_fediverse: z
           .boolean()
           .default(false)
-          .describe("Also post publicly to the user's linked Mastodon/fediverse account"),
+          .describe(
+            "Also share to the user's linked Mastodon/Misskey accounts (and Threads/Bluesky for public marks)",
+          ),
       }),
       annotations: {
         readOnlyHint: false,
@@ -201,7 +207,8 @@ export function registerShelfTools(
       const visibility =
         args.visibility !== undefined
           ? visibilityValue(args.visibility)
-          : (current?.visibility ?? (await getPreference(signal)).default_visibility ?? 0);
+          : // Unknown preference → private, never public by accident.
+            (current?.visibility ?? (await getPreference(signal)).default_visibility ?? 2);
       const createdTime =
         args.created_time ??
         (current && current.shelf_type === shelf ? current.created_time : undefined);

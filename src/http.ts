@@ -25,11 +25,13 @@ export function createHttpApp(
     onerror: (error) => console.error("[neodb-mcp-server] HTTP handler error:", error.message),
   });
 
+  // Always validate Host and Origin (DNS-rebinding protection), whatever HOST is bound to:
+  // the SDK skips the check for non-loopback binds unless hosts are listed explicitly.
+  const hosts = [...LOCALHOST_NAMES, ...config.allowedHosts];
   const app = createMcpExpressApp({
     host: config.host,
-    ...(config.allowedHosts.length > 0
-      ? { allowedHosts: [...LOCALHOST_NAMES, ...config.allowedHosts] }
-      : {}),
+    allowedHosts: hosts,
+    allowedOrigins: hosts,
   });
   app.all("/mcp", requireBearer, (req, res) => void nodeHandler(req, res, req.body));
   return app;
@@ -55,7 +57,15 @@ export function startHttp(
   makeServer: TokenServerFactory,
 ): Server {
   const app = createHttpApp(config, makeServer);
-  return app.listen(config.port, config.host, () => {
+  const server = app.listen(config.port, config.host, () => {
     console.error(`neodb-mcp-server listening on http://${config.host}:${config.port}/mcp`);
   });
+  server.on("error", (error: NodeJS.ErrnoException) => {
+    const hint = error.code === "EADDRINUSE" ? " (port already in use; set PORT)" : "";
+    console.error(
+      `[neodb-mcp-server] cannot listen on ${config.host}:${config.port}${hint}: ${error.message}`,
+    );
+    process.exit(1);
+  });
+  return server;
 }

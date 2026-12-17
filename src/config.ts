@@ -28,8 +28,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
   if (transport === "stdio" && !token) {
     throw new ConfigError(
-      `NEODB_TOKEN is not set. Create a personal access token at ${baseUrl}/developer/ ` +
-        "(or Settings > Applications) and pass it in the NEODB_TOKEN environment variable.",
+      `NEODB_TOKEN is not set. Create a personal token at ${baseUrl}/account/preferences/apps/create ` +
+        "(Account > Authorized apps > Create personal token) and pass it in the NEODB_TOKEN environment variable.",
     );
   }
 

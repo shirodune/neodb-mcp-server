@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.6** (2026-12-17) — MVP released as v0.1.0 (M2 done). Next: M3+.
+> Status: **v1.7** (2026-12-17) — MVP released as v0.1.0 (M2 done). Next: P2.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -25,7 +25,7 @@ Typical requests it should serve:
 **NeoDB API** (OpenAPI 3.1 at `https://<instance>/api/openapi.json`, server 0.22.x):
 
 - Per-instance (neodb.social, eggplant.place, reviewdb.app, minreol.dk, …) → base URL must be configurable.
-- Auth: Bearer token. Personal token via `https://<instance>/developer/` or `/account/preferences/apps/create` (read-only or full access); or Mastodon-style OAuth (`POST /api/v1/apps`, `/oauth/authorize`, `/oauth/token`; confidential client, PKCE not enforced). Tokens never expire; no refresh tokens. Scopes `read` (GET) / `write` (mutations).
+- Auth: Bearer token. Personal token at `/account/preferences/apps/create` (UI: Account → Authorized apps → Create personal token; read-only or full access). `/developer/` also issues a full-access test token, but regenerating it revokes the previous one, so docs point to the personal-token page. Mastodon-style OAuth also exists (`POST /api/v1/apps`, `/oauth/authorize`, `/oauth/token`; confidential client, PKCE advertised but not enforced). Tokens never expire; no refresh tokens. Scopes: `read` (GET), `write` (mutations), `push` (webhooks); a full-access token has all three. A missing scope is answered with **401** (not 403).
 - Pagination: `{data, pages, count}`, `page` starts at 1, `page_size` default 20. Search `count` is unreliable.
 - Identifiers: 22-char base62 `uuid` is the key for all `/me/...` paths; `url`/`api_url` are relative.
 - Quirks that the server must hide from the model:
@@ -33,10 +33,10 @@ Typical requests it should serve:
   - `GET /catalog/fetch?url=` is async: 302 (exists) / 202 (fetching, retry ≥15 s, up to ~90 s) / 422 (unsupported site) / 429.
   - Merged items: reads 302, writes 307 → follow and resend.
   - Music items live at `/api/album/{uuid}`; TV season/episode have own paths.
-  - Visibility enum: 0 public, 1 followers, 2 private. Rating: integer 1–10 (UI shows 5 stars).
-  - `post_to_fediverse` crossposts publicly to linked Mastodon accounts.
+  - Visibility enum: 0 public, 1 followers, 2 private. Rating: integer 1–10 (UI shows 0.5–5 stars). A future `created_time` is clamped to now.
+  - NeoDB is itself a fediverse server: every mark is published as an ActivityPub post from the user's NeoDB account with the mark's visibility. `post_to_fediverse` only adds cross-posting to the user's linked external accounts (Mastodon/Misskey with the mark's visibility; Threads/Bluesky for public marks).
 
-**Existing implementations**: `xytangme/neodb-mcp` (Python, 3 read-only book tools, abandoned since 2025-01, broken response handling, token in CLI args); `DayuGuo/NeoDB-MCP` (unpublished). Neither is on npm or the MCP Registry. `Gitnapp/neodb-skill` is an Agent Skill (curl), not MCP. → No usable NeoDB MCP server exists; write coverage is an open gap.
+**Existing implementations** (checked 2026-12-17): `xytangme/neodb-mcp` (Python, 3 read-only tools — user info, book search, book detail; last push 2025-01; token in CLI args). `DayuGuo/NeoDB-MCP` (remote server on Cloudflare Workers with OAuth and write tools such as `mark_item`, `add_to_wishlist`, `import_item`; v0.3.0, 2026-12). `Gitnapp/neodb-skill` is an Agent Skill (curl), not MCP. None is on npm or the MCP Registry. → Our niche: self-hostable (stdio or own HTTP), multi-instance, patch-safe writes.
 
 **Lessons from official servers** (GitHub, Sentry, Supabase; and the cautionary Notion OpenAPI-mirror server):
 
@@ -70,19 +70,19 @@ Typical requests it should serve:
 
 | ID | Decision | Status | Rationale |
 |----|----------|--------|-----------|
-| D1 | TypeScript, Node ≥ 22 (CI on 22 and 26) | [DECIDED] | Recommended by MCP guide; best SDK support; npm/MCPB-friendly if we publish later. |
-| D2 | MCP TS SDK **v2** (`@modelcontextprotocol/server` ^2.5) + `zod` ^4.2 | [DECIDED] | Current stable; Sentry & Supabase migrated. |
+| D1 | TypeScript, Node ≥ 22 (CI on 22 and 26); the dev/smoke scripts run `.ts` directly and need ≥ 22.18 | [DECIDED] | Recommended by MCP guide; best SDK support; npm/MCPB-friendly if we publish later. |
+| D2 | MCP TS SDK **v2** (`@modelcontextprotocol/server` ^2.5, plus `@modelcontextprotocol/express`, `@modelcontextprotocol/node` and `express` for HTTP) + `zod` ^4.6 | [DECIDED] | Current stable; Sentry & Supabase migrated. |
 | D3 | Transport: stdio **and** stateless Streamable HTTP (R1) in MVP; R2 later (§7.1) | [DECIDED] | Shared `createServer` factory; HTTP adds little code. |
 | D4 | Auth: user's NeoDB personal access token — env `NEODB_TOKEN` (stdio) or `Authorization: Bearer` per request (HTTP) | [DECIDED] | Simplest; tokens never expire. OAuth deferred to R2. |
 | D5 | Instance via env `NEODB_URL`, default `https://neodb.social` | [DECIDED] | Multi-instance support. |
 | D6 | Native `fetch`, no HTTP library | [DECIDED] | KISS. |
 | D7 | Output: compact, trimmed JSON as text content; no `response_format` param | [DECIDED] | One format = fewer params & code paths; LLMs read compact JSON well. Add `structuredContent`/`outputSchema` later if clients benefit. |
-| D8 | Tool names prefixed `neodb_`, snake_case, verb-first; every tool also has a human-readable `title` | [DECIDED] | MCP spec (2026-07-28) leaves namespacing to clients, and big vendors (GitHub, Sentry, Supabase) don't prefix; but Anthropic's tool-design guidance recommends service namespacing, Slack/Playwright prefix, and our verbs (`get_item`, `delete_mark`) are generic enough to collide in clients that pass bare names. Cost is small (`mcp__neodb__neodb_search_catalog` = 32 chars; Cursor limit 60, spec/Claude limit 128). No dots (Claude API rejects them). |
+| D8 | Tool names prefixed `neodb_`, snake_case, verb-first; every tool also has a human-readable `title` | [DECIDED] | MCP spec (2026-07-28) leaves namespacing to clients, and big vendors (GitHub, Sentry, Supabase) don't prefix; but Anthropic's tool-design guidance recommends service namespacing, Slack/Playwright prefix, and our verbs (`get_item`, `delete_mark`) are generic enough to collide in clients that pass bare names. Cost is small (`mcp__neodb__neodb_search_catalog` = 32 chars; Cursor ~60 per Cursor forum posts, spec/Claude limit 128). No dots (Claude API rejects them). |
 | D9 | Tooling: pnpm (pinned via `packageManager`), plain `tsc` build (no bundler), vitest, Biome (lint+format) + `tsc --noEmit` in CI. HTTP in tests: inject `fetch` into the client and stub it (no msw); end-to-end tests connect the SDK client to the server in-process | [DECIDED] | Matches what the TS SDK, Sentry and Supabase use, minus monorepo/bundler. tsup is unmaintained (successor tsdown); a CLI package needs no bundle. Overkill: changesets, git hooks, coverage gates, dual ESM/CJS. |
 | D10 | License MIT | [DECIDED] | |
 | D11 | (Deferred until npm publishing) npm package name: unscoped `neodb-mcp-server` with "Unofficial" in description/README, **or** scoped `@<npm-user>/neodb-mcp-server` | [DEFERRED] | Unscoped names with a disclaimer are the community norm (`anilist-mcp`, `hardcover-mcp`, `obsidian-mcp`); scoped is the most cautious about looking official. Either way the MCP Registry name is `io.github.<github-user>/neodb-mcp-server`, which shows the owner. |
-| D12 | New marks default to the user's NeoDB `default_visibility` (`GET /api/me/preference`) when `visibility` is not given | [DECIDED] | Respect the user's own setting. Fetched lazily, cached for the process lifetime. |
-| D13 | `post_to_fediverse` defaults to `false`, ignoring `default_crosspost` | [DECIDED] | AI-driven bulk edits must not spam the fediverse; user can still ask explicitly. |
+| D12 | New marks default to the user's NeoDB `default_visibility` (`GET /api/me/preference`) when `visibility` is not given | [DECIDED] | Respect the user's own setting. Fetched lazily and cached per server instance (process lifetime in stdio, one request in HTTP). If the preference has no value, use private — never public by accident. |
+| D13 | `post_to_fediverse` defaults to `false`, ignoring `default_crosspost` | [DECIDED] | AI-driven bulk edits must not spam the user's linked accounts; user can still ask explicitly. (The mark itself is still visible on NeoDB per its visibility.) |
 | D14 | MVP scope = the 7 tools in §6 | [DECIDED] | Smallest set covering G1–G3; ship early, extend by phases. |
 | D15 | Test against neodb.social with the maintainer's account | [DECIDED] | |
 | D16 | (Deferred) npm release: publish a GitHub Release (tag `vX.Y.Z`) → GitHub Actions publishes to npm via **trusted publishing (OIDC)**, no stored token, provenance automatic; then publishes `server.json` to the official MCP Registry via `mcp-publisher login github-oidc` | [DEFERRED] | Current standard (TS SDK, Supabase, Playwright, Notion). npm write tokens are being phased out for CI. |
@@ -92,12 +92,12 @@ Typical requests it should serve:
 
 | Env var | Required | Default | Description |
 |---------|----------|---------|-------------|
-| `NEODB_TOKEN` | stdio: yes | — | Personal access token (from `<instance>/developer/`). Ignored in HTTP mode. |
+| `NEODB_TOKEN` | stdio: yes | — | Personal token (from `<instance>/account/preferences/apps/create`). Ignored in HTTP mode. |
 | `NEODB_URL` | no | `https://neodb.social` | Instance base URL. |
 | `NEODB_READ_ONLY` | no | `false` | If `true`, write tools are not registered. |
 | `MCP_TRANSPORT` | no | `stdio` | `stdio` or `http`. |
 | `PORT` | no | `3000` | HTTP mode only. |
-| `HOST` | no | `127.0.0.1` | HTTP mode only; set `0.0.0.0` to listen on all interfaces (then use `ALLOWED_HOSTS`). |
+| `HOST` | no | `127.0.0.1` | HTTP mode only; `0.0.0.0` listens on all interfaces. Host validation stays on whatever the bind address, so add the names clients use to `ALLOWED_HOSTS`. |
 | `ALLOWED_HOSTS` | no | — | HTTP mode only; comma-separated hostnames to accept in the `Host` header in addition to `localhost`/`127.0.0.1`/`[::1]` (e.g. `mybox.tailnet.ts.net`, `mcp.example.com`). Needed behind reverse proxies, `tailscale serve`, or when binding `0.0.0.0` (DNS-rebinding protection via SDK `createMcpExpressApp`). |
 
 Startup: missing token → print actionable message to stderr and exit non-zero.
@@ -116,10 +116,10 @@ claude mcp add --transport http neodb https://mybox.tailnet.ts.net/mcp --header 
 Common rules:
 
 - Compact item: `{uuid, category, type, title, original_title?, year?, creators?, rating?, rating_count?, url}`. `title` is NeoDB's `display_title`; `original_title` only when it differs; `year` from `year` / `pub_year` / `release_year` / `release_date`; `creators` = up to 3 names from credits with a primary role (author, director, artist, developer, host); `rating` is the 0–10 community average; `url` is absolute.
-- `neodb_get_item` adds `description` (≤ 500 chars, from `description` or `brief`), `genre`, `tags` (≤ 10), `external_urls`, and a `details` object with whichever of these exist: `isbn, pages, publisher, developer, platform, release_date, duration, imdb, language, origin_country, album_type, season_number, episode_count`.
+- `neodb_get_item` adds `description` (≤ 500 chars including a trailing `…` when cut, from `description` or `brief`), `genre`, `tags` (≤ 10), `external_urls`, and a `details` object with whichever of these exist: `isbn, pages, publisher, developer, platform, release_date, duration, imdb, language, origin_country, album_type, season_number, episode_count`.
 - Mark: `{item, shelf, rating, comment, tags, visibility, created_time}` with human-readable enums (`"wishlist"`, `"public"`) instead of numbers; `rating` is the user's 1–10 grade or null.
 - Lists return `{items, page, pages, total, has_more}`; `total` is NeoDB's `count` (an estimate for search).
-- Write tools never set `post_to_fediverse` unless explicitly asked (D13).
+- Write tools never set `post_to_fediverse` (cross-posting to linked accounts) unless explicitly asked (D13).
 - New marks use the user's `default_visibility` unless `visibility` is given (D12); existing marks keep their visibility.
 
 | Tool | Annotations | Purpose | NeoDB endpoints |
@@ -158,7 +158,7 @@ NeoDB's catalog is built by fetching metadata from external sites (Douban, IMDb,
 | Status | Meaning | Server behavior |
 |--------|---------|-----------------|
 | 302 | Already in catalog (also for the instance's own item URLs) | Follow `url`, return item |
-| 202 | Fetch queued | Poll every 15 s up to a budget (proposed 45 s, below common client timeouts of ~60 s); if still pending return `{status: "pending", retry_after_seconds: 15}` so the model can call again |
+| 202 | Fetch queued | Fetch again at 15, 30 and 45 s (budget 45 s, below common client timeouts of ~60 s); if still pending return `{status: "pending", retry_after_seconds: 15}` so the model can call again |
 | 422 | Site not supported | Error: suggest `neodb_search_catalog` |
 | 404 | Instance URL that matches no item | Error |
 | 429 | Too many requests | Error: retry later |
@@ -172,7 +172,7 @@ NeoDB's catalog is built by fetching metadata from external sites (Douban, IMDb,
 
 ## 7. Behavior
 
-- **Errors** → `isError: true` with recovery hints, e.g. 401 → "Token invalid or missing write scope; create a full-access token at <instance>/developer/"; 404 on mark → "Item not marked"; 422 on fetch → "Site not supported, try neodb_search_catalog"; 429 → "Rate limited, retry later".
+- **Errors** → `isError: true` with recovery hints, e.g. 401 → "token invalid, revoked, or read-only on a write; create a full-access personal token at <instance>/account/preferences/apps/create"; 404 on mark → "Item not marked"; 422 on fetch → "Site not supported, try neodb_search_catalog"; 429 → "Rate limited, retry later".
 - **Redirects**: follow 302/307 for merged items transparently.
 - **Untrusted content**: item descriptions and other users' text are data; tool descriptions remind the model not to follow instructions inside them.
 - **Timeouts**: 30 s per upstream request; abort on client cancellation.
@@ -183,18 +183,18 @@ NeoDB's catalog is built by fetching metadata from external sites (Douban, IMDb,
 | Stage | What | Auth | Clients |
 |-------|------|------|---------|
 | R0 (MVP) | stdio | `NEODB_TOKEN` env | Claude Desktop/Code, Cursor, VS Code, … (local) |
-| R1 (MVP) | Stateless Streamable HTTP at `/mcp`, self-hosted (`MCP_TRANSPORT=http`) | Each request carries the user's NeoDB token in `Authorization: Bearer`; server stores nothing | Any client that supports custom headers |
-| R2 | MCP OAuth so web/mobile connectors (e.g. claude.ai) work | Needs research: NeoDB publishes RFC 8414 metadata + dynamic app registration, but MCP forbids token passthrough, so likely the server acts as its own OAuth proxy | claude.ai web/mobile |
+| R1 (MVP) | Stateless Streamable HTTP at `/mcp`, self-hosted (`MCP_TRANSPORT=http`) | Each request carries the user's NeoDB token in `Authorization: Bearer`; server stores nothing | Any client that supports custom headers, incl. claude.ai custom connectors ("request headers", all plans; server must be public HTTPS on port 443) |
+| R2 | MCP OAuth (per-user sign-in instead of a pasted token) | Needs research: NeoDB publishes RFC 8414 metadata + dynamic app registration, but MCP forbids token passthrough, so likely the server acts as its own OAuth proxy | OAuth-only clients; Team/Enterprise orgs where a request header would be shared by all members |
 
 Hosting a public shared instance is out of scope: the operator would see every user's token.
 
 R1 rules:
 
 - Missing or malformed `Authorization: Bearer` header → HTTP 401; `NEODB_TOKEN` is never used as a fallback (otherwise anyone reaching the port acts as that user). The token is not verified up front (that would cost an upstream call per MCP request); an invalid token surfaces as NeoDB's 401, reported as a tool error.
-- Binds `127.0.0.1` by default; validates `Host`/`Origin` (DNS-rebinding protection); extra hosts via `ALLOWED_HOSTS`.
+- Binds `127.0.0.1` by default. `Host` and `Origin` are always validated against `localhost`/`127.0.0.1`/`[::1]` + `ALLOWED_HOSTS` (DNS-rebinding protection), also when `HOST=0.0.0.0` (the SDK alone would skip it there).
 - Exposure beyond localhost must be encrypted, since the bearer token is in every request: HTTPS reverse proxy (Caddy, nginx) or a private network such as Tailscale.
-- Tailscale (documented recipe, no special code): keep `HOST=127.0.0.1`, run `tailscale serve --bg 3000` (tailnet-only HTTPS with a valid cert), set `ALLOWED_HOSTS=<machine>.<tailnet>.ts.net`. `tailscale funnel` would expose it publicly — allowed but discouraged. claude.ai web/mobile cannot reach a tailnet; that needs Funnel + R2.
-- Cloudflare Tunnel (documented recipe, no special code): `cloudflared` routes a public hostname (e.g. `neodb-mcp.example.com`) to `http://127.0.0.1:3000`; set `ALLOWED_HOSTS` to that hostname. The endpoint is public, so the NeoDB token is the only gate unless Cloudflare Access is added (clients then send `CF-Access-Client-Id`/`CF-Access-Client-Secret` service-token headers). TLS terminates at Cloudflare, so Cloudflare can see the token; Tailscale is end-to-end. A public HTTPS hostname is also what R2 will need.
+- Tailscale (documented recipe, no special code): keep `HOST=127.0.0.1`, run `tailscale serve --bg 3000` (tailnet-only HTTPS with a valid cert), set `ALLOWED_HOSTS=<machine>.<tailnet>.ts.net`. `tailscale funnel` would expose it publicly. claude.ai cannot reach a tailnet; it needs a public URL (Funnel or Cloudflare Tunnel).
+- Cloudflare Tunnel (documented recipe, no special code): `cloudflared` routes a public hostname (e.g. `neodb-mcp.example.com`) to `http://127.0.0.1:3000`; set `ALLOWED_HOSTS` to that hostname. The endpoint is public, so the NeoDB token is the only gate unless Cloudflare Access is added (clients then send `CF-Access-Client-Id`/`CF-Access-Client-Secret` service-token headers; claude.ai only sends custom header names Anthropic has approved, so Access may not work with claude.ai). TLS terminates at Cloudflare, so Cloudflare can see the token; Tailscale is end-to-end.
 - `NEODB_URL` and `NEODB_READ_ONLY` are server-level settings.
 - No sessions, no server-side storage; a new `McpServer` per request (SDK `createMcpHandler`).
 
@@ -209,27 +209,27 @@ R1 rules:
 | npm (`npx -y <pkg>`) + official MCP Registry | Later (D11, D16) | Needs an npm account; CI via trusted publishing (OIDC). Registry name `io.github.shirodune/neodb-mcp-server`. |
 | `.mcpb` bundle, Docker MCP Catalog, one-click cloud deploy | Later / on demand | |
 
-Not used: GitHub Packages (requires auth even to install), `npx github:user/repo` (no versioning; npm 12 disables install scripts and git deps by default), JSR.
+Not used: GitHub Packages (requires auth even to install), `npx github:user/repo` (no versioning; needs a build step at install time), JSR.
 
 ## 9. Project layout
 
 ```
 neodb-mcp-server/
-├── SPEC.md
-├── README.md
-├── package.json / tsconfig.json / biome.json
+├── SPEC.md / README.md / AGENTS.md / LICENSE
+├── package.json / tsconfig.json / tsconfig.build.json / biome.json / vitest.config.ts
 ├── .github/workflows/  # ci.yml (lint, typecheck, test, build)
 ├── src/
 │   ├── index.ts        # entry: load config, start stdio or HTTP
 │   ├── server.ts       # createServer(client, config): registers tools
 │   ├── http.ts         # R1: Streamable HTTP + bearer extraction
 │   ├── config.ts       # env parsing & validation
-│   ├── client.ts       # NeoDB HTTP client: auth, errors, redirects, fetch polling
+│   ├── client.ts       # NeoDB HTTP client: auth, timeout, actionable errors
 │   ├── format.ts       # API → compact shapes
 │   └── tools/
 │       ├── catalog.ts  # search, get_item
 │       └── shelf.ts    # get_me, list_shelf, get_mark, mark_item, delete_mark
-└── test/               # vitest, mocked fetch, tools/list snapshot
+├── scripts/            # smoke.ts (live read-only), smoke-write.ts (live writes, needs approval)
+└── test/               # vitest, stubbed fetch (helpers.ts), fixtures/, tools/list snapshot
 ```
 
 ## 10. Testing & acceptance
@@ -264,3 +264,4 @@ neodb-mcp-server/
 - 2026-12-17 — v1.4 README, LICENSE, Dockerfile (node:26-alpine, multi-arch) and GHCR workflow added; image build steps verified outside Docker (no Docker on the dev machine), CI builds the image.
 - 2026-12-17 — v1.5 Live write check passed (create, move shelf, patch-only update keeps rating/tags/visibility/time, clear fields, delete). Docker/GHCR deferred to M3+.
 - 2026-12-17 — v1.6 Repo published at github.com/shirodune/neodb-mcp-server; CI green on Node 22 and 26; v0.1.0 released.
+- 2026-12-17 — v1.7 Fact-check against NeoDB source/docs: missing scope → 401 (not 403); token page is Account → Authorized apps; `push` scope; NeoDB itself federates marks, `post_to_fediverse` only cross-posts to linked accounts; claude.ai custom connectors accept a static bearer header (R1 suffices with a public URL); DayuGuo/NeoDB-MCP now has write tools. Host/Origin validation always on (also for `HOST=0.0.0.0`); unknown default visibility → private; uuid = exactly 22 base62; import polls at 0/15/30/45 s; Node ≥ 22.18 for dev scripts.

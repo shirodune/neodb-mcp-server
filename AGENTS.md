@@ -29,11 +29,13 @@ pnpm lint             # biome check
 pnpm typecheck        # tsc --noEmit
 pnpm check            # lint + typecheck + test (run before committing)
 pnpm smoke [http]     # live read-only check against NEODB_URL using .env (after pnpm build)
+pnpm smoke:write      # live write check (creates and deletes a private mark): ask the maintainer first
+pnpm format           # biome check --write
 ```
 
 ## Code conventions
 
-- TypeScript, ESM, Node ≥ 22, strict mode. MCP TypeScript SDK **v2** (`@modelcontextprotocol/server`) with `zod/v4`; never import from the v1 package `@modelcontextprotocol/sdk`.
+- TypeScript, ESM, Node ≥ 22 (≥ 22.18 to run `.ts` directly), strict mode. MCP TypeScript SDK **v2** (`@modelcontextprotocol/server`) with `zod/v4`; never import from the v1 package `@modelcontextprotocol/sdk`.
 - Tool names: `neodb_<verb>_<noun>`, snake_case, each with a `title`, a model-oriented `description`, a strict zod input schema and full annotations.
 - All NeoDB HTTP calls go through `src/client.ts`; tools never call `fetch` directly.
 - Tool results are compact JSON (SPEC D7). Errors are thrown with actionable messages; the SDK turns them into `isError` results.

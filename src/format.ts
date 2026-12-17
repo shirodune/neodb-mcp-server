@@ -162,7 +162,7 @@ function itemYear(item: ApiItem): number | undefined {
 function truncate(text: string | null | undefined, limit: number): string | undefined {
   if (!text) return undefined;
   const clean = text.trim();
-  return clean.length > limit ? `${clean.slice(0, limit)}…` : clean;
+  return clean.length > limit ? `${clean.slice(0, limit - 1)}…` : clean;
 }
 
 /** Removes undefined, null, empty strings and empty arrays/objects. */

@@ -96,7 +96,15 @@ export class NeoDBClient {
       throw new NeoDBError(response.status, await this.#errorMessage(response));
     }
     const text = response.status === 204 ? "" : await response.text();
-    return { status: response.status, data: (text ? JSON.parse(text) : undefined) as T };
+    if (!text) return { status: response.status, data: undefined as T };
+    try {
+      return { status: response.status, data: JSON.parse(text) as T };
+    } catch {
+      throw new NeoDBError(
+        response.status,
+        `NeoDB returned a non-JSON response (HTTP ${response.status}). Check that NEODB_URL points to a NeoDB instance.`,
+      );
+    }
   }
 
   async #errorMessage(response: Response): Promise<string> {
@@ -105,14 +113,11 @@ export class NeoDBClient {
     switch (response.status) {
       case 401:
         return (
-          "NeoDB rejected the access token (HTTP 401). It may be invalid or revoked; " +
-          `create a new one at ${this.baseUrl}/developer/.${suffix}`
+          "NeoDB rejected the access token (HTTP 401): it is invalid or revoked, or it is read-only " +
+          `and this is a write. Create a token at ${this.baseUrl}/account/preferences/apps/create (Account > Authorized apps > Create personal token), with full access for writes.${suffix}`
         );
       case 403:
-        return (
-          "Permission denied (HTTP 403). Write operations need a token with full access " +
-          `(not read-only); create one at ${this.baseUrl}/developer/.${suffix}`
-        );
+        return `Permission denied (HTTP 403).${suffix}`;
       case 404:
         return `Not found (HTTP 404). Check the uuid or URL.${suffix}`;
       case 429:

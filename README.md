@@ -24,12 +24,12 @@ Unofficial project. Not affiliated with NeoDB.
 | `neodb_delete_mark` | Remove a mark | ✓ |
 | `neodb_get_me` | Your profile and default visibility | |
 
-New marks use your NeoDB default visibility, and nothing is posted to the fediverse unless you ask.
+New marks use your NeoDB default visibility. Nothing is cross-posted to your linked Mastodon/Threads/Bluesky accounts unless you ask.
 
 ## Requirements
 
-- Node.js 22+ and pnpm
-- A NeoDB account (any instance) and a token: **Settings → Applications → Create** (`/account/preferences/apps/create`). Choose full access, or read-only together with `NEODB_READ_ONLY=true`.
+- Node.js 22.18+ and pnpm
+- A NeoDB account (any instance) and a personal token: **Account → Authorized apps → Create personal token** (`/account/preferences/apps/create`). Choose full access, or read-only together with `NEODB_READ_ONLY=true`.
 
 ## Quick start
 
@@ -92,17 +92,17 @@ The server is stateless and keeps no token: each request must send `Authorizatio
 > [!CAUTION]
 > The token travels with every request. Only expose the port over an encrypted channel:
 > - **Tailscale**: `tailscale serve --bg 3000`, then set `ALLOWED_HOSTS=<machine>.<tailnet>.ts.net`.
-> - **Cloudflare Tunnel**: route a hostname to `http://localhost:3000`, then set `ALLOWED_HOSTS=<that hostname>`. The URL is public, so consider adding Cloudflare Access.
+> - **Cloudflare Tunnel**: route a hostname to `http://127.0.0.1:3000`, then set `ALLOWED_HOSTS=<that hostname>`. The URL is public; your NeoDB token is the only gate.
 
-claude.ai web and mobile connectors need OAuth, which is not supported yet.
+**claude.ai**: with a public HTTPS URL (e.g. Cloudflare Tunnel), add it under Connectors → Add custom connector and put `Authorization: Bearer <token>` under request headers. A tailnet-only URL is not reachable from claude.ai.
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---------|-----|
-| `NEODB_TOKEN is not set` | Pass the token in `env` (stdio) or as a bearer header (HTTP) |
-| `NeoDB rejected the access token (HTTP 401)` | The token is wrong or revoked; create a new one |
-| `Permission denied (HTTP 403)` when marking | The token is read-only; create one with full access |
+| `NEODB_TOKEN is not set` | Pass the token in the client's `env` |
+| `NeoDB rejected the access token (HTTP 401)` | The token is wrong or revoked — or read-only and you tried to write. Create a full-access one |
+| HTTP mode answers `401` | Send `Authorization: Bearer <token>` |
 | HTTP mode answers `403` | The `Host` header is not allowed; add your hostname to `ALLOWED_HOSTS` |
 | A link stays `pending` | NeoDB is still importing it; ask again in a minute |
 
@@ -110,8 +110,8 @@ claude.ai web and mobile connectors need OAuth, which is not supported yet.
 
 ```bash
 pnpm check     # lint, typecheck, unit tests (no network)
-pnpm smoke     # live read-only check using NEODB_TOKEN from .env
-npx @modelcontextprotocol/inspector node dist/index.js
+pnpm build && pnpm smoke     # live read-only check; needs NEODB_TOKEN in .env
+npx @modelcontextprotocol/inspector -e NEODB_TOKEN=your-token node dist/index.js
 ```
 
 Design and decisions: [SPEC.md](SPEC.md). Conventions: [AGENTS.md](AGENTS.md).

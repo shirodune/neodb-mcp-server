@@ -7,7 +7,8 @@ import tvseason from "./fixtures/item_tvseason.json" with { type: "json" };
 import searchBook from "./fixtures/search_book.json" with { type: "json" };
 import { BASE_URL, connect, resultJson, stubFetch } from "./helpers.ts";
 
-const FAST_IMPORT = { readOnly: false, importWait: { intervalMs: 5, budgetMs: 20 } };
+// Same 1:3 ratio as the default 15 s / 45 s: fetches at 0, 1, 2 and 3 intervals.
+const FAST_IMPORT = { readOnly: false, importWait: { intervalMs: 5, budgetMs: 15 } };
 
 describe("neodb_search_catalog", () => {
   it("returns compact items and pagination", async () => {
@@ -62,7 +63,7 @@ describe("neodb_get_item", () => {
       creators: ["Denis Villeneuve"],
       details: { imdb: "tt2543164", duration: "1h 56m", release_date: "2016-09-01" },
     });
-    expect((item.description as string).length).toBeLessThanOrEqual(501);
+    expect((item.description as string).length).toBeLessThanOrEqual(500);
     expect((item.tags as string[]).length).toBeLessThanOrEqual(10);
     expect(item.external_urls).toContain("https://www.themoviedb.org/movie/329865");
   });
@@ -110,8 +111,8 @@ describe("neodb_get_item", () => {
     expect(resultJson(result)).toMatchObject({ uuid: "2rFzXaThldylZrWVMG0TcS" });
   });
 
-  it("returns pending with a retry hint when the import takes too long", async () => {
-    const { fetch } = stubFetch({
+  it("returns pending with a retry hint after 4 attempts", async () => {
+    const { fetch, calls } = stubFetch({
       "GET /api/catalog/fetch": () =>
         Response.json({ message: "Fetch in progress" }, { status: 202 }),
     });
@@ -121,6 +122,7 @@ describe("neodb_get_item", () => {
       arguments: { ref: "https://www.imdb.com/title/tt0000001/" },
     });
     expect(result.isError).toBeFalsy();
+    expect(calls).toHaveLength(4);
     expect(resultJson(result)).toMatchObject({ status: "pending", retry_after_seconds: 0 });
   });
 
@@ -142,7 +144,10 @@ describe("neodb_get_item", () => {
 
   it("rejects refs that are neither uuid nor URL", async () => {
     const client = await connect(stubFetch({}).fetch);
-    const result = await client.callTool({ name: "neodb_get_item", arguments: { ref: "Dune" } });
+    const result = await client.callTool({
+      name: "neodb_get_item",
+      arguments: { ref: "Dune" },
+    });
     expect(result.isError).toBe(true);
     expect(JSON.stringify(result.content)).toMatch(/neodb_search_catalog/);
   });

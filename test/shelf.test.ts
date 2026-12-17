@@ -129,6 +129,20 @@ describe("neodb_mark_item", () => {
     expect(resultJson(result)).toMatchObject({ marked: true, shelf: "wishlist" });
   });
 
+  it("falls back to private if the preference has no default visibility", async () => {
+    const { fetch, calls } = stubFetch({
+      "GET /api/me/preference": () => ({}),
+      [`GET ${MARK_PATH}`]: notFound,
+      [`POST ${MARK_PATH}`]: () => ({ message: "OK" }),
+    });
+    const client = await connect(fetch);
+    await client.callTool({
+      name: "neodb_mark_item",
+      arguments: { item_uuid: UUID, shelf: "wishlist" },
+    });
+    expect(postBody(calls)).toMatchObject({ visibility: 2 });
+  });
+
   it("requires a shelf for a new mark", async () => {
     const client = await connect(markStore(undefined).fetch);
     const result = await client.callTool({
