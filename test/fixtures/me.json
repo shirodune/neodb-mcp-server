@@ -1,0 +1,9 @@
+{
+  "username": "alice",
+  "url": "/users/alice/",
+  "display_name": "Alice",
+  "avatar": "https://neodb.social/media/avatar/alice.png",
+  "external_acct": null,
+  "external_accounts": [{ "platform": "email", "handle": "alice@example.com", "url": null }],
+  "roles": []
+}

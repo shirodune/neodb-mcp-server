@@ -1,0 +1,44 @@
+{
+  "name": "neodb-mcp-server",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Unofficial MCP server for managing your NeoDB books, movies, TV, music, games and more",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "neodb-mcp-server": "dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "node --env-file-if-exists=.env src/index.ts",
+    "start": "node dist/index.js",
+    "test": "vitest run",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "tsc --noEmit",
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "smoke": "node --env-file=.env scripts/smoke.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/express": "^2.0.2",
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@modelcontextprotocol/server": "^2.5.0",
+    "express": "^5.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@modelcontextprotocol/client": "^2.5.0",
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.20.8",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,23 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`tools/list > matches the snapshot (schema and description changes must be deliberate) 1`] = `
+[
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true,
+    },
+    "description": "Get the NeoDB user this server acts as, the instance URL, and the user's preferences (default_visibility for new marks: public, followers_only or private). Use it to check which account is connected or that the token works.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "neodb_get_me",
+    "title": "Get my NeoDB profile",
+  },
+]
+`;
