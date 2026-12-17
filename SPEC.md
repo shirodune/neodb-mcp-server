@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.15** (2026-12-17) — v0.2.0 released (M3 done). M4 (notes, tags, collections) implemented; live write check pending.
+> Status: **v1.16** (2026-12-17) — v0.2.0 released (M3 done). M4 (notes, tags, collections) implemented and verified live; release v0.3.0 pending.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -340,3 +340,4 @@ neodb-mcp-server/
 - 2026-12-17 — v1.13 D20: milestones only (P labels retired, P2 = M3). M4 drafted: notes, tags, collections, 13 tools (D21 open).
 - 2026-12-17 — v1.14 D21 decided: all 13 M4 tools.
 - 2026-12-17 — v1.15 M4 implemented: 13 tools (26 in total), 105 unit tests; live read checks pass. Live write check pending approval.
+- 2026-12-17 — v1.16 Live write check passed for M4 (note add/patch/delete, tag list-items/rename/private/delete reflected on the mark, collection create/add/re-add note/patch/remove/delete); leftover `smoke-test` tag removed; account clean.
