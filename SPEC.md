@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.12** (2026-12-17) — v0.2.0 released (M3 done: P2). Next: P3.
+> Status: **v1.13** (2026-12-17) — v0.2.0 released (M3 done). M4 (notes, tags, collections) drafted in §6, awaiting decisions.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -83,7 +83,8 @@ Typical requests it should serve:
 | D11 | (Deferred until npm publishing) npm package name: unscoped `neodb-mcp-server` with "Unofficial" in description/README, **or** scoped `@<npm-user>/neodb-mcp-server` | [DEFERRED] | Unscoped names with a disclaimer are the community norm (`anilist-mcp`, `hardcover-mcp`, `obsidian-mcp`); scoped is the most cautious about looking official. Either way the MCP Registry name is `io.github.<github-user>/neodb-mcp-server`, which shows the owner. |
 | D12 | New marks default to the user's NeoDB `default_visibility` (`GET /api/me/preference`) when `visibility` is not given | [DECIDED] | Respect the user's own setting. Fetched lazily and cached per server instance (process lifetime in stdio, one request in HTTP). If the preference has no value, use private — never public by accident. |
 | D13 | `post_to_fediverse` defaults to `false`, ignoring `default_crosspost` | [DECIDED] | AI-driven bulk edits must not spam the user's linked accounts; user can still ask explicitly. (The mark itself is still visible on NeoDB per its visibility.) |
-| D14 | MVP scope = the 7 tools in §6 | [DECIDED] | Smallest set covering G1–G3; ship early, extend by phases. |
+| D14 | MVP scope = the 7 tools in §6 | [DECIDED] | Smallest set covering G1–G3; ship early, extend milestone by milestone. |
+| D20 | Planning uses milestones only: each milestone **M*n*** is one release with a fixed tool set (§6 has one subsection per milestone, §11 the list). Ideas not yet scheduled live in the §6 backlog without numbers. The earlier P2/P3/P4 labels are retired (P2 = M3). | [DECIDED] | Two numbering schemes (P for scope, M for delivery) drifted apart (P2 shipped as M3) and confused readers. |
 | D15 | Test against neodb.social with the maintainer's account | [DECIDED] | |
 | D16 | (Deferred) npm release: publish a GitHub Release (tag `vX.Y.Z`) → GitHub Actions publishes to npm via **trusted publishing (OIDC)**, no stored token, provenance automatic; then publishes `server.json` to the official MCP Registry via `mcp-publisher login github-oidc` | [DEFERRED] | Current standard (TS SDK, Supabase, Playwright, Notion). npm write tokens are being phased out for CI. |
 | D17 | MVP distribution: public GitHub repo; self-deploy from source (`pnpm install && pnpm build`). Docker image + GHCR deferred (a Dockerfile and workflow were drafted in commit 83d9484 and removed until there is demand). `package.json` keeps `bin`/`files` but `"private": true` until npm publishing | [DECIDED] | KISS: one install path for MVP; no Docker on the dev machine to verify images. |
@@ -164,7 +165,7 @@ NeoDB's catalog is built by fetching metadata from external sites (Douban, IMDb,
 | 429 | Too many requests | Error: retry later |
 
 
-### P2 — progress, reviews, mark history, library search
+### M3 (v0.2.0) — progress, reviews, mark history, library search
 
 Facts from the API and NeoDB source (checked 2026-12-17):
 
@@ -196,10 +197,41 @@ Decisions:
 - D18 [DECIDED] Progress is folded into `neodb_get_mark` / `neodb_mark_item` (one call for "I'm on page 120 of X") instead of separate progress tools.
 - D19 [DECIDED] Ship `neodb_search_library` now with the 503 hint, although neodb.social answers 503 (tested with stubs only until it works live).
 
-### Later phases (candidates)
+### M4 (v0.3.0) — notes, tags, collections [DRAFT]
 
-- P3: notes, collections (CRUD + items), tags.
-- P4: R2 (MCP OAuth), npm + MCP Registry publishing, MCPB bundle, resources/prompts.
+Facts from the API and NeoDB source (checked 2026-12-17):
+
+- **Notes** are short, timestamped jottings about an item (e.g. a quote or thought at page 50); an item can have many. `GET /api/me/note/item/{uuid}/` (paged), `POST` same path (create), `PUT /api/me/note/{note_uuid}` (full replace), `DELETE /api/me/note/{note_uuid}`. Body: `title`, `content`, `visibility` required; `sensitive` (spoiler), `progress_type`/`progress_value`, `post_to_fediverse` optional. There is no GET for a single note.
+- **Tags** are the same tags `neodb_mark_item` sets on a mark. `/api/me/tag/` lists them (`title` filter, `sort=recent`); `GET /api/me/tag/{uuid}/item/` lists the items with a tag; `PUT` renames or changes visibility (409 if the new title exists); `DELETE` removes the tag from every item. A tag is public (0) or private (2); 1 is stored as 2. Removing a tag from all marks leaves an empty tag behind (observed: `smoke-test` from the M2/M3 write checks, 0 items); only `DELETE` removes it.
+- **Collections** are named, ordered lists of items with a Markdown description and a note per item. `/api/me/collection/` list/create, `/api/me/collection/{uuid}` get/`PUT` (full replace of title, description, visibility)/delete, `/api/me/collection/{uuid}/item/` list/add (`{item_uuid, note}`; adding an existing item is a no-op that keeps its note), `PUT …/item/{item_uuid}` (`{note}`), `DELETE …/item/{item_uuid}`. Dynamic collections are defined by a search `query` and cannot have items added; their type cannot change after creation.
+
+Proposed tools (13 new; 26 in total):
+
+| Tool | Annotations | Purpose | NeoDB endpoints |
+|------|-------------|---------|-----------------|
+| `neodb_list_notes` | read-only | My notes on one item: `{items: [{note_uuid, title?, content, progress?, sensitive, visibility, created_time}], …}`. | `GET /api/me/note/item/{uuid}/` |
+| `neodb_save_note` | write | Without `note_uuid`: add a note (`content` required). With `note_uuid`: edit it, only the given fields change (the note is found in the item's list, so `item_uuid` is always required). `visibility` = given → current → user default → private; `post_to_fediverse` default false. | `GET`/`POST /api/me/note/item/{uuid}/`, `PUT /api/me/note/{note_uuid}` |
+| `neodb_delete_note` | write, destructive | Delete one note. | `DELETE /api/me/note/{note_uuid}` |
+| `neodb_list_tags` | read-only | My tags `{title, visibility}`, recently used first. | `GET /api/me/tag/?sort=recent` |
+| `neodb_list_tag_items` | read-only | Items with one of my tags, by tag title (compact items, paged). | `GET /api/me/tag/?title=`, `GET /api/me/tag/{uuid}/item/` |
+| `neodb_update_tag` | write | Rename a tag and/or make it public/private, by title. | `GET /api/me/tag/?title=`, `PUT /api/me/tag/{uuid}` |
+| `neodb_delete_tag` | write, destructive | Remove a tag from all my items, by title. | `GET /api/me/tag/?title=`, `DELETE /api/me/tag/{uuid}` |
+| `neodb_list_collections` | read-only | My collections: `{collection_uuid, title, visibility, item_count, is_dynamic, url}`. | `GET /api/me/collection/` |
+| `neodb_get_collection` | read-only | One collection: title, Markdown description, visibility and a page of items with their notes. | `GET /api/me/collection/{uuid}`, `…/item/` |
+| `neodb_save_collection` | write | Without `collection_uuid`: create (`title` required). With it: edit, only the given fields change. Static collections only (no `query`). Visibility rule as notes. | `POST /api/me/collection/`, `GET`+`PUT /api/me/collection/{uuid}` |
+| `neodb_delete_collection` | write, destructive | Delete a collection (items and marks are untouched). | `DELETE /api/me/collection/{uuid}` |
+| `neodb_add_to_collection` | write | Add an item with an optional note; if it is already there, set its note. | `POST …/item/`, `PUT …/item/{item_uuid}` |
+| `neodb_remove_from_collection` | write, destructive | Remove an item from a collection. | `DELETE …/item/{item_uuid}` |
+
+Not planned: collection cover upload, reordering, featured collections, creating dynamic collections, other users' and trending collections/tags, creating an empty tag (tags are added via `neodb_mark_item`).
+
+Open decisions:
+
+- D21 [OPEN] Scope: 13 new tools brings the total to 26; every tool costs context in each conversation. Options: (a) all of the above; (b) drop `neodb_update_tag`/`neodb_delete_tag` (rare, can be done on the website) → 24. Note that without `neodb_delete_tag` empty tags pile up (see above), and the write check could not clean up its own tag.
+
+### Backlog (not scheduled)
+
+- R2 (MCP OAuth), npm + MCP Registry publishing (D11, D16), MCPB bundle, Docker/GHCR, MCP resources/prompts.
 
 ## 7. Behavior
 
@@ -275,8 +307,9 @@ neodb-mcp-server/
 1. M0 — Spec agreed. ✅ 2026-12-17
 2. M1 — Skeleton: config, client, `neodb_get_me`, stdio + HTTP, CI. ✅ 2026-12-17
 3. M2 — MVP tools (§6) + tests + README (source, Tailscale, Cloudflare Tunnel recipes); tag `v0.1.0`. The GitHub repo stays local/private until M2 is done, then is made public. ✅ 2026-12-17
-4. M3 — P2 tools (§6) + tests; live read checks; live write check of progress and reviews on a private mark (with the maintainer's approval); tag `v0.2.0`. ✅ 2026-12-17
-5. M4+ — P3/P4 per §6; Docker/GHCR; npm + MCP Registry (D11, D16); R2.
+4. M3 — Progress, reviews, mark history, library search (§6) + tests; live read checks; live write check of progress and reviews on a private mark (with the maintainer's approval); tag `v0.2.0`. ✅ 2026-12-17
+5. M4 — Notes, tags, collections (§6) + tests; live write check on private test data (with the maintainer's approval); tag `v0.3.0`.
+6. Later — see the §6 backlog.
 
 ## 12. Open questions
 
@@ -302,3 +335,4 @@ neodb-mcp-server/
 - 2026-12-17 — v1.10 P2 implemented: 6 new tools + progress in mark tools; 79 unit tests; live read checks pass (library search answers 503 on neodb.social, hint verified). Live write check pending approval.
 - 2026-12-17 — v1.11 Live write check passed for P2 (progress set with a shelf move, progress-only update keeps the mark, progress null clears, history grows, review create/content-only edit/delete); test mark and review removed.
 - 2026-12-17 — v1.12 v0.2.0 released (M3 done).
+- 2026-12-17 — v1.13 D20: milestones only (P labels retired, P2 = M3). M4 drafted: notes, tags, collections, 13 tools (D21 open).
