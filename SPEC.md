@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.4** (2026-12-17) — M1 done; M2 in progress (pending: live write check, CI/image on GitHub, tag v0.1.0).
+> Status: **v1.5** (2026-12-17) — M1 done; M2 code done and verified live; pending: README polish, publish repo, tag v0.1.0.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -56,7 +56,7 @@ Typical requests it should serve:
 - G2. Read the user's shelves and marks.
 - G3. Create / update / delete marks safely (patch semantics, no accidental public posting).
 - G4. Work with any NeoDB instance.
-- G5. Easy self-deployment: from source (Node) or Docker image (GHCR); no npm publishing needed.
+- G5. Easy self-deployment from source (Node); no npm or Docker publishing needed.
 - G6. Self-hostable remote mode (stateless Streamable HTTP, §7.1 R1).
 
 ### Non-goals (MVP)
@@ -86,7 +86,7 @@ Typical requests it should serve:
 | D14 | MVP scope = the 7 tools in §6 | [DECIDED] | Smallest set covering G1–G3; ship early, extend by phases. |
 | D15 | Test against neodb.social with the maintainer's account | [DECIDED] | |
 | D16 | (Deferred) npm release: publish a GitHub Release (tag `vX.Y.Z`) → GitHub Actions publishes to npm via **trusted publishing (OIDC)**, no stored token, provenance automatic; then publishes `server.json` to the official MCP Registry via `mcp-publisher login github-oidc` | [DEFERRED] | Current standard (TS SDK, Supabase, Playwright, Notion). npm write tokens are being phased out for CI. |
-| D17 | MVP distribution: public GitHub repo; self-deploy from source or Docker; GitHub Actions builds and pushes a Docker image to GHCR on tag `vX.Y.Z` (uses `GITHUB_TOKEN`, no other accounts). `package.json` keeps `bin`/`files` but `"private": true` until npm publishing | [DECIDED] | Common pattern for self-hostable community servers (e.g. voska/hass-mcp); avoids npm account and release machinery for now. |
+| D17 | MVP distribution: public GitHub repo; self-deploy from source (`pnpm install && pnpm build`). Docker image + GHCR deferred (a Dockerfile and workflow were drafted in commit 83d9484 and removed until there is demand). `package.json` keeps `bin`/`files` but `"private": true` until npm publishing | [DECIDED] | KISS: one install path for MVP; no Docker on the dev machine to verify images. |
 
 ## 5. Configuration
 
@@ -97,7 +97,7 @@ Typical requests it should serve:
 | `NEODB_READ_ONLY` | no | `false` | If `true`, write tools are not registered. |
 | `MCP_TRANSPORT` | no | `stdio` | `stdio` or `http`. |
 | `PORT` | no | `3000` | HTTP mode only. |
-| `HOST` | no | `127.0.0.1` | HTTP mode only; set `0.0.0.0` inside Docker. |
+| `HOST` | no | `127.0.0.1` | HTTP mode only; set `0.0.0.0` to listen on all interfaces (then use `ALLOWED_HOSTS`). |
 | `ALLOWED_HOSTS` | no | — | HTTP mode only; comma-separated hostnames to accept in the `Host` header in addition to `localhost`/`127.0.0.1`/`[::1]` (e.g. `mybox.tailnet.ts.net`, `mcp.example.com`). Needed behind reverse proxies, `tailscale serve`, or when binding `0.0.0.0` (DNS-rebinding protection via SDK `createMcpExpressApp`). |
 
 Startup: missing token → print actionable message to stderr and exit non-zero.
@@ -107,8 +107,6 @@ Client config examples (Claude Code):
 ```bash
 # from source (stdio)
 claude mcp add neodb -e NEODB_TOKEN=xxx -- node /path/to/neodb-mcp-server/dist/index.js
-# Docker (stdio)
-claude mcp add neodb -- docker run -i --rm -e NEODB_TOKEN=xxx ghcr.io/shirodune/neodb-mcp-server
 # self-hosted HTTP
 claude mcp add --transport http neodb https://mybox.tailnet.ts.net/mcp --header "Authorization: Bearer xxx"
 ```
@@ -185,7 +183,7 @@ NeoDB's catalog is built by fetching metadata from external sites (Douban, IMDb,
 | Stage | What | Auth | Clients |
 |-------|------|------|---------|
 | R0 (MVP) | stdio | `NEODB_TOKEN` env | Claude Desktop/Code, Cursor, VS Code, … (local) |
-| R1 (MVP) | Stateless Streamable HTTP at `/mcp`, self-hosted (`MCP_TRANSPORT=http`, Dockerfile) | Each request carries the user's NeoDB token in `Authorization: Bearer`; server stores nothing | Any client that supports custom headers |
+| R1 (MVP) | Stateless Streamable HTTP at `/mcp`, self-hosted (`MCP_TRANSPORT=http`) | Each request carries the user's NeoDB token in `Authorization: Bearer`; server stores nothing | Any client that supports custom headers |
 | R2 | MCP OAuth so web/mobile connectors (e.g. claude.ai) work | Needs research: NeoDB publishes RFC 8414 metadata + dynamic app registration, but MCP forbids token passthrough, so likely the server acts as its own OAuth proxy | claude.ai web/mobile |
 
 Hosting a public shared instance is out of scope: the operator would see every user's token.
@@ -205,7 +203,7 @@ R1 rules:
 | Channel | When | Notes |
 |---------|------|-------|
 | Public GitHub repo, run from source | MVP | `pnpm install && pnpm build`, then `node dist/index.js` (stdio or `MCP_TRANSPORT=http`). |
-| Docker image on GHCR (`ghcr.io/shirodune/neodb-mcp-server`) | MVP | Multi-stage Dockerfile; built and pushed by GitHub Actions on tag `vX.Y.Z` with `GITHUB_TOKEN`. Works for stdio (`docker run -i`) and HTTP (`-p 3000:3000 -e MCP_TRANSPORT=http`). |
+| Docker image on GHCR (`ghcr.io/shirodune/neodb-mcp-server`) | Later | Multi-stage Dockerfile; built and pushed by GitHub Actions on tag `vX.Y.Z` with `GITHUB_TOKEN`. Works for stdio (`docker run -i`) and HTTP (`-p 3000:3000 -e MCP_TRANSPORT=http`). |
 | GitHub Releases | MVP | Release notes per tag. |
 | awesome-mcp-servers PR, Glama | MVP | Listings only. |
 | npm (`npx -y <pkg>`) + official MCP Registry | Later (D11, D16) | Needs an npm account; CI via trusted publishing (OIDC). Registry name `io.github.shirodune/neodb-mcp-server`. |
@@ -220,8 +218,7 @@ neodb-mcp-server/
 ├── SPEC.md
 ├── README.md
 ├── package.json / tsconfig.json / biome.json
-├── Dockerfile
-├── .github/workflows/  # ci.yml (lint, typecheck, test), docker.yml (GHCR on tag)
+├── .github/workflows/  # ci.yml (lint, typecheck, test, build)
 ├── src/
 │   ├── index.ts        # entry: load config, start stdio or HTTP
 │   ├── server.ts       # createServer(client, config): registers tools
@@ -246,8 +243,8 @@ neodb-mcp-server/
 
 1. M0 — Spec agreed. ✅ 2026-12-17
 2. M1 — Skeleton: config, client, `neodb_get_me`, stdio + HTTP, CI. ✅ 2026-12-17
-3. M2 — MVP tools (§6) + tests + README (source, Docker, Tailscale, Cloudflare Tunnel recipes) + Dockerfile/GHCR; tag `v0.1.0`. The GitHub repo stays local/private until M2 is done, then is made public.
-4. M3+ — Later phases per §6; npm + MCP Registry (D11, D16); R2.
+3. M2 — MVP tools (§6) + tests + README (source, Tailscale, Cloudflare Tunnel recipes); tag `v0.1.0`. The GitHub repo stays local/private until M2 is done, then is made public.
+4. M3+ — Later phases per §6; Docker/GHCR; npm + MCP Registry (D11, D16); R2.
 
 ## 12. Open questions
 
@@ -265,3 +262,4 @@ neodb-mcp-server/
 - 2026-12-17 — v1.2 M1 done; Host forwarding verified for Tailscale, pending for Cloudflare Tunnel.
 - 2026-12-17 — v1.3 M2 tool details from live API probing: compact shapes, uuid resolution via catalog/fetch, mark merge rules, list pagination shape.
 - 2026-12-17 — v1.4 README, LICENSE, Dockerfile (node:26-alpine, multi-arch) and GHCR workflow added; image build steps verified outside Docker (no Docker on the dev machine), CI builds the image.
+- 2026-12-17 — v1.5 Live write check passed (create, move shelf, patch-only update keeps rating/tags/visibility/time, clear fields, delete). Docker/GHCR deferred to M3+.
