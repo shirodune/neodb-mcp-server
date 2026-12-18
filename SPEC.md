@@ -291,7 +291,7 @@ Release steps (each with the maintainer's approval):
 2. ✅ First publish by the maintainer (2026-12-18), from commit 23290a6 with version still `0.5.0`: npm `0.5.0` = the v0.5.0 code plus the M7 package metadata (`engines` ≥ 24). npm answered 202 ("being processed"), first showed a public placeholder `0.0.0-stage` ("Temporary package placeholder for staged publishing"), and `0.5.0` went live about 1.5 min later as `latest`; `npx -y @shirodune/neodb-mcp-server` runs.
 3. ✅ Trusted publisher on npmjs.com (owner `shirodune`, repo `neodb-mcp-server`, workflow `release.yml`, no environment, stage only), added by the maintainer 2026-12-18, right before step 4 because of the 2-day expiry.
 4. ✅ Version `0.6.0`; CI green on Node 24 and 26; GitHub Release `v0.6.0` → the workflow staged `0.6.0` via OIDC ("staged by: GitHub Actions (trusted automation)"), the maintainer approved it with 2FA, and every step passed, incl. the MCP Registry publish. npm `0.6.0` is `latest` with SLSA provenance; the registry lists `io.github.shirodune/neodb-mcp-server` 0.6.0 as active; `pnpm smoke` passes against the npm-installed package.
-5. Afterwards: package setting "Require two-factor authentication and disallow tokens".
+5. ✅ Package setting "Require two-factor authentication and disallow tokens" turned on by the maintainer (2026-12-18): from now on only the CI stage + 2FA approval path publishes.
 
 Decisions:
 
