@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.20** (2026-12-18) — v0.4.0 released (M5 done). Next: see the §6 backlog.
+> Status: **v1.21** (2026-12-18) — v0.4.0 released (M5 done); model acceptance (§10) passed. Next: see the §6 backlog.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -315,8 +315,9 @@ neodb-mcp-server/
 
 - Unit tests per tool with mocked HTTP (fixtures from real API responses).
 - Snapshot test of `tools/list` so schema/description changes are deliberate.
-- Manual: MCP Inspector + Claude Code against a real account.
-- MVP acceptance: every example request in §1 (except the composed one) works end-to-end in Claude Code.
+- Live checks against the built server (stdio and HTTP): `pnpm smoke` (read-only) and `pnpm smoke:write` (private test data, cleaned up; maintainer's approval) before each release.
+- Model acceptance: every example request in §1 (except the composed one) is given to a real model in headless Claude Code (`claude -p`, only this server's tools) against the maintainer's account; the tool calls and the answer must be right. Write requests ask for private visibility and are cleaned up; they need the maintainer's approval. Not run for M2 at the time (gap found 2026-12-18).
+- Optional: MCP Inspector (web UI) to eyeball tool descriptions and forms. It is not part of the automated checks, which already cover what its CLI does.
 
 ## 11. Milestones
 
@@ -360,3 +361,4 @@ neodb-mcp-server/
 - 2026-12-18 — v1.18 D22: personal records only, discovery not planned. M5 drafted: `neodb_get_marks` (batch mark lookup).
 - 2026-12-18 — v1.19 M5 implemented: `neodb_get_marks` (27 tools), duplicate uuids collapsed, 107 unit tests; live read checks pass (stdio and HTTP); the write check now also looks the test mark up in a batch.
 - 2026-12-18 — v1.20 Live write check passed (batch lookup found the private test mark; account clean afterwards). v0.4.0 released (M5 done).
+- 2026-12-18 — v1.21 §10: model acceptance in headless Claude Code made explicit (it was never run for M2); Inspector optional. Acceptance run on v0.4.0 (claude-opus-5-5, only this server's 27 tools) passed: the 3 read requests answered correctly on the empty account (one used `neodb_get_marks`, library search fell back on its 503 hint); "finished Dune, 8/10, comment" → book, rating 8, comment, private; Douban link → imported Shawshank on the wishlist, private; no cross-posting. Both test marks deleted.

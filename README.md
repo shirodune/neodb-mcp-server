@@ -137,7 +137,7 @@ The server is stateless and keeps no token: each request must send `Authorizatio
 ```bash
 pnpm check     # lint, typecheck, unit tests (no network)
 pnpm build && pnpm smoke     # live read-only check; needs NEODB_TOKEN in .env
-npx @modelcontextprotocol/inspector -e NEODB_TOKEN=your-token node dist/index.js
+npx @modelcontextprotocol/inspector node --env-file=.env dist/index.js   # browse and call tools in a web UI (calls are real)
 ```
 
 Design and decisions: [SPEC.md](SPEC.md). Conventions: [AGENTS.md](AGENTS.md).
