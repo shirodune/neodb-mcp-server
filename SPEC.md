@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.52** (2026-12-18) — v0.8.0 released (M12, simpler OAuth setup). Next: see the §6 backlog.
+> Status: **v1.53** (2026-12-18) — v0.8.0 released (M12, simpler OAuth setup). Next: see the §6 backlog.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -669,3 +669,4 @@ neodb-mcp-server/
 - 2026-12-18 — v1.50 M12 implemented (`src/oauth-state.ts`; 152 unit tests). Mutation check: file mode, app reuse, no redirects, required allowlist and oauth-implies-http are each caught. Built server: a missing allowlist and an unreachable instance stop it with actionable messages and nothing written. The log names the state file only after saving it. README OAuth section rewritten: 3 variables, ChatGPT, systemd.
 - 2026-12-18 — v1.51 M12 verified live: started with only `MCP_AUTH`, `PUBLIC_URL`, `OAUTH_ALLOWED_USERS` (read-only, temporary tunnel), the server generated its secret and registered an app on neodb.social (state file mode 600 in a 700 directory). The maintainer signed in through both consent pages, and a read request answered correctly from the empty account. Tunnel, DNS record and state file removed. Version 0.8.0.
 - 2026-12-18 — v1.52 README OAuth section rewritten as complete steps (maintainer asked): what you need, creating a Cloudflare Tunnel with an explicit `--config` (commands as run in the live tests), trying it, connecting from claude.ai, ChatGPT and Claude Code, and systemd units for the server and the tunnel. Docs only, no release.
+- 2026-12-18 — v1.53 README OAuth steps simplified (maintainer: KISS): tunnel, then start (terminal, or systemd in a collapsed section), then connect. No separate trial run, so the app is registered once.
