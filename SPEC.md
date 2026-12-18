@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.28** (2026-12-18) — M7 implemented; release steps pending (§6 M7).
+> Status: **v1.30** (2026-12-18) — M7: releasing v0.6.0 through CI (§6 M7).
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -285,12 +285,13 @@ Changes:
 4. Node ≥ 24 (D1): `engines`, CI matrix 24 and 26, `@types/node` ^24, README, AGENTS.md. Breaking for anyone running from source on Node 22.
 5. README: `npx` as the quick start (Claude Code, Claude Desktop, JSON, HTTP mode); from source as the alternative.
 
-Release steps for v0.6.0 (each with the maintainer's approval):
+Release steps (each with the maintainer's approval):
 
-1. Push; CI green; `npm pack` contents checked; the packed tarball installed in an empty folder starts and passes `pnpm smoke` (read-only).
-2. Maintainer, on this machine: `npm login`, then `npm publish --access public` (the first version, without provenance).
-3. GitHub Release `v0.6.0` → the workflow skips npm (already there) and publishes to the MCP Registry.
-4. Trusted publisher on npmjs.com (owner `shirodune`, repo `neodb-mcp-server`, workflow `release.yml`) is added on the day of the next release, because of the 2-day expiry; that release is the first one published by CI. Afterwards: package setting "Require two-factor authentication and disallow tokens".
+1. ✅ Packed tarball checked: only `dist`, `package.json`, `README.md`, `LICENSE`; installed in an empty folder it starts and passes `pnpm smoke` over stdio and HTTP.
+2. ✅ First publish by the maintainer (2026-12-18), from commit 23290a6 with version still `0.5.0`: npm `0.5.0` = the v0.5.0 code plus the M7 package metadata (`engines` ≥ 24). npm answered 202 ("being processed"), first showed a public placeholder `0.0.0-stage` ("Temporary package placeholder for staged publishing"), and `0.5.0` went live about 1.5 min later as `latest`; `npx -y @shirodune/neodb-mcp-server` runs.
+3. ✅ Trusted publisher on npmjs.com (owner `shirodune`, repo `neodb-mcp-server`, workflow `release.yml`, no environment, stage only), added by the maintainer 2026-12-18, right before step 4 because of the 2-day expiry.
+4. Version `0.6.0` in `package.json` and `server.json`; push; CI green; GitHub Release `v0.6.0` → the workflow stages `0.6.0` on npm, the maintainer approves it, then it publishes to the MCP Registry. This is the first CI release, so it tests the whole workflow.
+5. Afterwards: package setting "Require two-factor authentication and disallow tokens".
 
 Decisions:
 
@@ -423,3 +424,5 @@ neodb-mcp-server/
 - 2026-12-18 — v1.26 D1: Node ≥ 24 (CI on 24 and 26), part of M7.
 - 2026-12-18 — v1.27 D24 decided: CI stages, the maintainer approves each npm release with 2FA.
 - 2026-12-18 — v1.28 M7 implemented: package metadata, `server.json` (valid against the 2025-12-11 schema), version-match test (117 unit tests), `release.yml` (mcp-publisher v1.8.36, `--skip-existing`), README `npx` quick start, Node ≥ 24. Packed tarball (LICENSE, README, package.json, dist) installed in an empty folder: the bin starts via its shebang and `pnpm smoke` passes over stdio and HTTP.
+- 2026-12-18 — v1.29 First npm publish done by the maintainer as `0.5.0` (npm showed a `0.0.0-stage` placeholder first). Plan changed: the trusted publisher is added now and v0.6.0 is the first CI release.
+- 2026-12-18 — v1.30 Trusted publisher added; version 0.6.0.
