@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.35** (2026-12-18) — v0.6.0 released (M7 done). M8 (OAuth, R2) implemented and signed in live; release pending.
+> Status: **v1.36** (2026-12-18) — v0.6.0 released (M7 done). M8 (OAuth, R2) done; releasing v0.7.0.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -450,7 +450,7 @@ neodb-mcp-server/
 6. M5 — Batch mark lookup (§6) + tests; live read check; tag `v0.4.0`. ✅ 2026-12-18
 7. M6 — Agent-facing fixes (§6) + tests; live read and write checks; model acceptance (§10) incl. adding a tag to a tagged mark; tag `v0.5.0`. ✅ 2026-12-18
 8. M7 — npm package + MCP Registry (§6); release workflow; tag `v0.6.0`. ✅ 2026-12-18
-9. M8 — remote sign-in with OAuth (R2, §6) + tests; live sign-in from a real client with the maintainer; tag `v0.7.0`.
+9. M8 — remote sign-in with OAuth (R2, §6) + tests; live sign-in from a real client with the maintainer; tag `v0.7.0`. ✅ 2026-12-18
 10. Later — see the §6 backlog.
 
 ## 12. Open questions
@@ -500,3 +500,4 @@ neodb-mcp-server/
 - 2026-12-18 — v1.33 D25–D28 decided as proposed (maintainer): stateless tokens, CIMD only, optional `OAUTH_ALLOWED_USERS`, 1 h / 90 days. NeoDB OAuth facts re-checked against its source (PKCE absent, no expiry/refresh, secret required, exact `read`/`write` scopes, 60 s single-use code, consent every time, dead Deny link, HTML errors).
 - 2026-12-18 — v1.34 M8 implemented: `src/oauth.ts` (metadata, CIMD with an SSRF guard, consent page with CSRF cookie, NeoDB callback, sealed codes/tokens, refresh with a NeoDB check, allow-list), `/mcp` via SDK `requireBearerAuth` with `expectedResource`; 137 unit tests (whole flow in-process; mutations of the CSRF and PKCE checks are caught). The built server boots in OAuth mode, and Claude Code's real CIMD document passes (loopback port ignored). README: "Sign-in with OAuth".
 - 2026-12-18 — v1.35 Live sign-in passed (maintainer, claude.ai custom connector, CIMD, through a temporary Cloudflare tunnel at a maintainer-owned subdomain, `OAUTH_ALLOWED_USERS` = the maintainer): consent page → NeoDB → connected, and a read-only tool call answered with the account. Found and fixed on the way: the consent page sent `Referrer-Policy: no-referrer`, so browsers posted the form with `Origin: null`, which the Origin check refused; now `same-origin`, and the tests post with an Origin (an `Origin: null` mutation fails 10 tests). Refresh after 1 h not tried live (unit-tested). A NeoDB app `neodb-mcp-server` stays registered on neodb.social (NeoDB has no delete endpoint); the tunnel was deleted.
+- 2026-12-18 — v1.36 Version 0.7.0 (M8).
