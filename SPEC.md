@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.40** (2026-12-18) — v0.7.0 released (M8 done). M9 (server instructions) done; releasing v0.7.1.
+> Status: **v1.41** (2026-12-18) — v0.7.0 released (M8 done). v0.7.1 released (M9 done). Next: see the §6 backlog.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -536,3 +536,4 @@ neodb-mcp-server/
 - 2026-12-18 — v1.38 Researched resources/prompts (spec 2026-07-28, client docs, vendor servers). D29: no resources; prompts/skills only for a recurring workflow. M9 drafted: richer server `instructions`.
 - 2026-12-18 — v1.39 M9 implemented (`serverInstructions`, 2 snapshots, 138 unit tests). Model acceptance (claude-opus-5-5, 26 tools on neodb.social, empty account, read-only), all correct: "What am I currently reading?" → one `neodb_list_shelf` call (two before); "What games did I finish this year?" → checked the game shelves, said none are recorded and that new marks would be public by default; "Have I watched Arrival?" → catalog search, then one `neodb_get_marks` over 6 candidates; "Have I read Dune?" → `neodb_get_mark` (other editions) and `neodb_get_marks`, answered not logged and asked which edition before marking. About $0.58 for the four runs.
 - 2026-12-18 — v1.40 Version 0.7.1 (M9).
+- 2026-12-18 — v1.41 v0.7.1 released through CI (staged, approved; npm `latest` with provenance; MCP Registry 0.7.1 latest); `pnpm smoke` passes against the npm-installed package. M9 done.
