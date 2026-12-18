@@ -27,6 +27,7 @@ Unofficial project. Not affiliated with NeoDB.
 | `neodb_list_shelf` | List your wishlist / in progress / complete / dropped | |
 | `neodb_search_library` | Search your own marked and reviewed items, with filters like `tag:` or `rating:8..10` | |
 | `neodb_get_mark` | Your shelf, rating, comment, tags and progress for one item | |
+| `neodb_get_marks` | The same for up to 20 items at once, e.g. "which of these have I seen?" (without progress) | |
 | `neodb_get_mark_history` | When you shelved, rated, commented on or updated progress for an item | |
 | `neodb_mark_item` | Shelve, rate, comment, tag, record progress (page, episode, %…). Only the fields you mention change | ✓ |
 | `neodb_delete_mark` | Remove a mark | ✓ |

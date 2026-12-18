@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.18** (2026-12-18) — v0.3.0 released (M4 done). M5 drafted in §6 (batch mark lookup).
+> Status: **v1.19** (2026-12-18) — v0.3.0 released (M4 done). M5 (batch mark lookup) implemented; release pending.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -231,9 +231,9 @@ Decisions:
 - Collection items: adding an item to a dynamic collection fails with NeoDB's 403 message; a note on an item not in the collection → 404 "Item not in collection".
 - Code layout: `src/tools/note.ts`, `tag.ts`, `collection.ts`; NeoDB-side tag/collection/note uuids use the same 22-char base62 format.
 
-### M5 (v0.4.0) — batch mark lookup [DRAFT]
+### M5 (v0.4.0) — batch mark lookup
 
-Scope: personal records only (D22). Fact from the API (probed read-only on neodb.social, 2026-12-17): `GET /api/me/shelf/items/{uuid,uuid,…}` (≤ 20 uuids) → the marks that exist, unordered; unmarked items are simply missing.
+Scope: personal records only (D22). Fact from the API (probed read-only on neodb.social, 2026-12-17): `GET /api/me/shelf/items/{uuid,uuid,…}` (≤ 20 uuids) → the marks that exist, unordered; unmarked, merged and deleted items are simply missing (OpenAPI: "no guaranteed order"). A uuid that does not exist also answers 200 `[]`.
 
 Tools (1 new; 27 in total):
 
@@ -358,3 +358,4 @@ neodb-mcp-server/
 - 2026-12-17 — v1.16 Live write check passed for M4 (note add/patch/delete, tag list-items/rename/private/delete reflected on the mark, collection create/add/re-add note/patch/remove/delete); leftover `smoke-test` tag removed; account clean.
 - 2026-12-17 — v1.17 v0.3.0 released (M4 done).
 - 2026-12-18 — v1.18 D22: personal records only, discovery not planned. M5 drafted: `neodb_get_marks` (batch mark lookup).
+- 2026-12-18 — v1.19 M5 implemented: `neodb_get_marks` (27 tools), duplicate uuids collapsed, 107 unit tests; live read checks pass (stdio and HTTP); the write check now also looks the test mark up in a batch.

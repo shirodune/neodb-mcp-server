@@ -188,6 +188,34 @@ export function registerShelfTools(
   );
 
   server.registerTool(
+    "neodb_get_marks",
+    {
+      title: "Get my marks for several items",
+      description:
+        "Get the user's marks for up to 20 items in one call, e.g. 'Which of these have I read?'. " +
+        "Returns {marks, not_marked}: marks in the order given (shelf, rating, comment, tags, " +
+        "visibility, time; no progress — use neodb_get_mark for that) and the uuids with no mark. " +
+        "A merged item can show up as not marked; check it with neodb_get_mark.",
+      inputSchema: z.strictObject({
+        item_uuids: z.array(itemUuid).min(1).max(20).describe("Up to 20 NeoDB item uuids"),
+      }),
+      annotations: READ_ONLY,
+    },
+    async ({ item_uuids }, ctx) => {
+      const uuids = [...new Set(item_uuids)];
+      const data = await client.get<ApiMark[]>(`/api/me/shelf/items/${uuids.join(",")}`, {
+        signal: ctx.mcpReq.signal,
+      });
+      const byUuid = new Map(data.map((mark) => [mark.item.uuid, mark]));
+      const marks = uuids.flatMap((uuid) => {
+        const mark = byUuid.get(uuid);
+        return mark ? [compactMark(client.baseUrl, mark)] : [];
+      });
+      return jsonResult({ marks, not_marked: uuids.filter((uuid) => !byUuid.has(uuid)) });
+    },
+  );
+
+  server.registerTool(
     "neodb_get_mark_history",
     {
       title: "Get my mark history for an item",

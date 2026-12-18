@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import book from "./fixtures/item_book.json" with { type: "json" };
 import movie from "./fixtures/item_movie.json" with { type: "json" };
 import preference from "./fixtures/preference.json" with { type: "json" };
 import { connect, type RecordedCall, resultJson, stubFetch } from "./helpers.ts";
@@ -105,6 +106,51 @@ describe("neodb_get_mark", () => {
     const result = await client.callTool({
       name: "neodb_get_mark",
       arguments: { item_uuid: "../x" },
+    });
+    expect(result.isError).toBe(true);
+  });
+});
+
+describe("neodb_get_marks", () => {
+  const BOOK_UUID = book.uuid;
+  const OTHER_UUID = "0000000000000000000000";
+  const bookMark = { ...existingMark, shelf_type: "wishlist", item: book, rating_grade: null };
+
+  it("returns marks in the given order and lists unmarked items", async () => {
+    const { fetch, calls } = stubFetch({
+      // NeoDB answers in no particular order and leaves unmarked items out.
+      [`GET /api/me/shelf/items/${UUID},${OTHER_UUID},${BOOK_UUID}`]: () => [
+        bookMark,
+        existingMark,
+      ],
+    });
+    const client = await connect(fetch);
+    const result = await client.callTool({
+      name: "neodb_get_marks",
+      arguments: { item_uuids: [UUID, OTHER_UUID, BOOK_UUID, UUID] },
+    });
+    expect(calls).toHaveLength(1);
+    expect(resultJson(result)).toEqual({
+      marks: [
+        expect.objectContaining({
+          item: expect.objectContaining({ uuid: UUID }),
+          shelf: "complete",
+        }),
+        expect.objectContaining({
+          item: expect.objectContaining({ uuid: BOOK_UUID }),
+          shelf: "wishlist",
+          rating: null,
+        }),
+      ],
+      not_marked: [OTHER_UUID],
+    });
+  });
+
+  it("accepts at most 20 uuids", async () => {
+    const client = await connect(stubFetch({}).fetch);
+    const result = await client.callTool({
+      name: "neodb_get_marks",
+      arguments: { item_uuids: Array(21).fill(UUID) },
     });
     expect(result.isError).toBe(true);
   });
@@ -254,6 +300,7 @@ describe("read-only mode", () => {
       "neodb_get_item",
       "neodb_get_mark",
       "neodb_get_mark_history",
+      "neodb_get_marks",
       "neodb_get_me",
       "neodb_get_review",
       "neodb_list_collections",

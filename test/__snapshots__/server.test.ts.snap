@@ -218,6 +218,38 @@ exports[`tools/list > matches the snapshot (schema and description changes must 
       "openWorldHint": true,
       "readOnlyHint": true,
     },
+    "description": "Get the user's marks for up to 20 items in one call, e.g. 'Which of these have I read?'. Returns {marks, not_marked}: marks in the order given (shelf, rating, comment, tags, visibility, time; no progress — use neodb_get_mark for that) and the uuids with no mark. A merged item can show up as not marked; check it with neodb_get_mark.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "item_uuids": {
+          "description": "Up to 20 NeoDB item uuids",
+          "items": {
+            "description": "NeoDB item uuid (from neodb_search_catalog or neodb_get_item)",
+            "pattern": "^[0-9A-Za-z]{22}$",
+            "type": "string",
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "type": "array",
+        },
+      },
+      "required": [
+        "item_uuids",
+      ],
+      "type": "object",
+    },
+    "name": "neodb_get_marks",
+    "title": "Get my marks for several items",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true,
+    },
     "description": "Get the history of the user's mark for one item, oldest first: each shelf change, rating, comment and progress update with its time (shelf 'removed' = the mark was deleted). Use it for 'When did I start/finish X?' or 'How many times have I watched X?'.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

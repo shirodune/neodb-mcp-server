@@ -64,6 +64,10 @@ try {
   assert.equal(m.shelf, "wishlist");
   assert.equal(m.visibility, "private");
   step(`created wishlist mark (time ${m.created_time})`);
+  const batch = await call("neodb_get_marks", { item_uuids: [uuid] });
+  assert.equal(batch.marks[0]?.shelf, "wishlist");
+  assert.deepEqual(batch.not_marked, []);
+  step("batch lookup found the mark");
 
   // 2. move to complete with rating, comment, tags and an explicit time
   m = await call("neodb_mark_item", {

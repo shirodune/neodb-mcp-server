@@ -70,6 +70,14 @@ try {
   const mark = await call("neodb_get_mark", { item_uuid: byUrl.uuid });
   console.error(`neodb_get_mark: marked=${mark.marked}`);
 
+  const marks = await call("neodb_get_marks", { item_uuids: [byUrl.uuid] });
+  assert.equal(
+    marks.marks.length,
+    mark.marked ? 1 : 0,
+    "neodb_get_marks disagrees with neodb_get_mark",
+  );
+  console.error(`neodb_get_marks: ${marks.marks.length} marked, ${marks.not_marked.length} not`);
+
   const shelf = await call("neodb_list_shelf", { shelf: "complete" });
   console.error(`neodb_list_shelf(complete): total=${shelf.total}`);
 
