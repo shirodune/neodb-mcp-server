@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.42** (2026-12-18) — v0.7.1 released (M9 done). Next: see the §6 backlog.
+> Status: **v1.43** (2026-12-18) — v0.7.1 released (M9 done). Next: see the §6 backlog.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -396,7 +396,11 @@ Decisions:
 
 ### Backlog (not scheduled)
 
-- MCPB bundle. Prompts/skills on demand (D29).
+- MCPB bundle (Claude Desktop only; no directory listing, D30). Prompts/skills on demand (D29).
+- D30 [DECIDED] No listing in the Claude or ChatGPT directories; the server stays self-deployed (maintainer, 2026-12-18). Facts checked that day:
+  - A directory **connector** (Claude, ChatGPT) is one public HTTPS server that every user signs in to, so listing one means running the public hosted instance that §3 rules out.
+  - Claude also lists **plugin bundles** (a public GitHub repo that can start a local server), but those local servers run only in Claude Code and local Cowork, not in claude.ai chat.
+  - The Claude directory no longer accepts MCPB desktop extensions. ChatGPT accepts local (desktop-only) plugins only from approved partners.
 - Docker/GHCR: drafted as M10 and shelved by the maintainer (2026-12-18). Notes for later:
   - Node ≥ 25 images ship no corepack; pnpm's Docker guide copies pnpm from `ghcr.io/pnpm/pnpm:<major>-alpine`.
   - A new GHCR package is private even from a public repo; it must be made public by hand before the MCP Registry accepts an `oci` package.
@@ -543,3 +547,4 @@ neodb-mcp-server/
 - 2026-12-18 — v1.40 Version 0.7.1 (M9).
 - 2026-12-18 — v1.41 v0.7.1 released through CI (staged, approved; npm `latest` with provenance; MCP Registry 0.7.1 latest); `pnpm smoke` passes against the npm-installed package. M9 done.
 - 2026-12-18 — v1.42 Docker image researched and drafted as M10, then shelved by the maintainer; the findings stay as backlog notes.
+- 2026-12-18 — v1.43 D30: no directory listings (Claude, ChatGPT); self-deployment only.
