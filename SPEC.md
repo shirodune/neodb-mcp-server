@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.41** (2026-12-18) — v0.7.0 released (M8 done). v0.7.1 released (M9 done). Next: see the §6 backlog.
+> Status: **v1.42** (2026-12-18) — v0.7.1 released (M9 done). Next: see the §6 backlog.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -396,7 +396,12 @@ Decisions:
 
 ### Backlog (not scheduled)
 
-- MCPB bundle, Docker/GHCR. Prompts/skills on demand (D29).
+- MCPB bundle. Prompts/skills on demand (D29).
+- Docker/GHCR: drafted as M10 and shelved by the maintainer (2026-12-18). Notes for later:
+  - Node ≥ 25 images ship no corepack; pnpm's Docker guide copies pnpm from `ghcr.io/pnpm/pnpm:<major>-alpine`.
+  - A new GHCR package is private even from a public repo; it must be made public by hand before the MCP Registry accepts an `oci` package.
+  - The `oci` package needs the image LABEL `io.modelcontextprotocol.server.name` and no `version` field.
+  - Node as PID 1 ignores SIGTERM without a handler.
 
 ## 7. Behavior
 
@@ -537,3 +542,4 @@ neodb-mcp-server/
 - 2026-12-18 — v1.39 M9 implemented (`serverInstructions`, 2 snapshots, 138 unit tests). Model acceptance (claude-opus-5-5, 26 tools on neodb.social, empty account, read-only), all correct: "What am I currently reading?" → one `neodb_list_shelf` call (two before); "What games did I finish this year?" → checked the game shelves, said none are recorded and that new marks would be public by default; "Have I watched Arrival?" → catalog search, then one `neodb_get_marks` over 6 candidates; "Have I read Dune?" → `neodb_get_mark` (other editions) and `neodb_get_marks`, answered not logged and asked which edition before marking. About $0.58 for the four runs.
 - 2026-12-18 — v1.40 Version 0.7.1 (M9).
 - 2026-12-18 — v1.41 v0.7.1 released through CI (staged, approved; npm `latest` with provenance; MCP Registry 0.7.1 latest); `pnpm smoke` passes against the npm-installed package. M9 done.
+- 2026-12-18 — v1.42 Docker image researched and drafted as M10, then shelved by the maintainer; the findings stay as backlog notes.
