@@ -35,7 +35,7 @@ pnpm format           # biome check --write
 
 ## Code conventions
 
-- TypeScript, ESM, Node ≥ 22 (≥ 22.18 to run `.ts` directly), strict mode. MCP TypeScript SDK **v2** (`@modelcontextprotocol/server`) with `zod/v4`; never import from the v1 package `@modelcontextprotocol/sdk`.
+- TypeScript, ESM, Node ≥ 24 (runs `.ts` directly), strict mode. MCP TypeScript SDK **v2** (`@modelcontextprotocol/server`) with `zod/v4`; never import from the v1 package `@modelcontextprotocol/sdk`.
 - Tool names: `neodb_<verb>_<noun>`, snake_case, each with a `title`, a model-oriented `description`, a strict zod input schema and full annotations.
 - All NeoDB HTTP calls go through `src/client.ts`; tools never call `fetch` directly.
 - Tool results are compact JSON (SPEC D7). Errors are thrown with actionable messages; the SDK turns them into `isError` results.
@@ -57,3 +57,8 @@ pnpm format           # biome check --write
 
 - Small, focused commits with imperative English subjects. Run `pnpm check` first.
 - Repo: https://github.com/shirodune/neodb-mcp-server (public). Push to `main` only when the maintainer asks.
+
+## Releases
+
+- Bump the version in `package.json` and `server.json` together (a test checks they match).
+- Publishing a GitHub Release `vX.Y.Z` runs `release.yml`: it stages the npm package (the maintainer approves it on npmjs.com with 2FA), then publishes `server.json` to the MCP Registry. Create a release only when the maintainer asks.

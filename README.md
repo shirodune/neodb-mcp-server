@@ -54,16 +54,10 @@ New marks, reviews, notes and collections use your NeoDB default visibility. Not
 
 ## Requirements
 
-- Node.js 22.18+ and pnpm
+- Node.js 24+
 - A NeoDB account (any instance) and a personal token: **Account → Authorized apps → Create personal token** (`/account/preferences/apps/create`). Choose full access, or read-only together with `NEODB_READ_ONLY=true`.
 
 ## Quick start
-
-```bash
-git clone https://github.com/shirodune/neodb-mcp-server.git
-cd neodb-mcp-server
-pnpm install && pnpm build
-```
 
 Add it to your MCP client:
 
@@ -71,8 +65,8 @@ Add it to your MCP client:
 {
   "mcpServers": {
     "neodb": {
-      "command": "node",
-      "args": ["/absolute/path/to/neodb-mcp-server/dist/index.js"],
+      "command": "npx",
+      "args": ["-y", "@shirodune/neodb-mcp-server"],
       "env": { "NEODB_TOKEN": "your-token" }
     }
   }
@@ -83,7 +77,7 @@ Add it to your MCP client:
 <summary>Claude Code</summary>
 
 ```bash
-claude mcp add neodb -e NEODB_TOKEN=your-token -- node /absolute/path/to/neodb-mcp-server/dist/index.js
+claude mcp add neodb -e NEODB_TOKEN=your-token -- npx -y @shirodune/neodb-mcp-server
 ```
 </details>
 
@@ -91,6 +85,20 @@ claude mcp add neodb -e NEODB_TOKEN=your-token -- node /absolute/path/to/neodb-m
 <summary>Claude Desktop</summary>
 
 Put the JSON above in `claude_desktop_config.json` (Settings → Developer → Edit Config) and restart Claude Desktop.
+</details>
+
+<details>
+<summary>From source</summary>
+
+Needs pnpm as well.
+
+```bash
+git clone https://github.com/shirodune/neodb-mcp-server.git
+cd neodb-mcp-server
+pnpm install && pnpm build
+```
+
+Then use `"command": "node"` and `"args": ["/absolute/path/to/neodb-mcp-server/dist/index.js"]` in the JSON above.
 </details>
 
 ## Configuration
@@ -109,7 +117,7 @@ Put the JSON above in `claude_desktop_config.json` (Settings → Developer → E
 Run one server and use it from several devices:
 
 ```bash
-MCP_TRANSPORT=http node dist/index.js    # http://127.0.0.1:3000/mcp
+MCP_TRANSPORT=http npx -y @shirodune/neodb-mcp-server    # http://127.0.0.1:3000/mcp
 claude mcp add --transport http neodb https://your-host/mcp --header "Authorization: Bearer your-token"
 ```
 

@@ -1,9 +1,26 @@
 {
-  "name": "neodb-mcp-server",
+  "name": "@shirodune/neodb-mcp-server",
   "version": "0.5.0",
-  "private": true,
   "description": "Unofficial MCP server for managing your NeoDB books, movies, TV, music, games and more",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "neodb",
+    "fediverse",
+    "books",
+    "movies"
+  ],
+  "homepage": "https://github.com/shirodune/neodb-mcp-server#readme",
+  "bugs": {
+    "url": "https://github.com/shirodune/neodb-mcp-server/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shirodune/neodb-mcp-server.git"
+  },
   "license": "MIT",
+  "mcpName": "io.github.shirodune/neodb-mcp-server",
   "type": "module",
   "bin": {
     "neodb-mcp-server": "dist/index.js"
@@ -11,8 +28,11 @@
   "files": [
     "dist"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "packageManager": "pnpm@12.29.0",
   "scripts": {
@@ -38,7 +58,7 @@
     "@biomejs/biome": "^2.6.11",
     "@modelcontextprotocol/client": "^2.5.0",
     "@types/express": "^5.0.6",
-    "@types/node": "^22.20.8",
+    "@types/node": "^24.19.5",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }

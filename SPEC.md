@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.24** (2026-12-18) — v0.5.0 released (M6 done). Next: see the §6 backlog.
+> Status: **v1.28** (2026-12-18) — M7 implemented; release steps pending (§6 M7).
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -56,7 +56,7 @@ Typical requests it should serve:
 - G2. Read the user's shelves and marks.
 - G3. Create / update / delete marks safely (patch semantics, no accidental public posting).
 - G4. Work with any NeoDB instance.
-- G5. Easy self-deployment from source (Node); no npm or Docker publishing needed.
+- G5. Easy install: `npx` from npm (from M7), or from source (Node); no Docker publishing needed.
 - G6. Self-hostable remote mode (stateless Streamable HTTP, §7.1 R1).
 
 ### Non-goals (MVP)
@@ -70,7 +70,7 @@ Typical requests it should serve:
 
 | ID | Decision | Status | Rationale |
 |----|----------|--------|-----------|
-| D1 | TypeScript, Node ≥ 22 (CI on 22 and 26); the dev/smoke scripts run `.ts` directly and need ≥ 22.18 | [DECIDED] | Recommended by MCP guide; best SDK support; npm/MCPB-friendly if we publish later. |
+| D1 | TypeScript, Node ≥ 24 (CI on 24 and 26; raised from ≥ 22 in M7, maintainer 2026-12-18, since Node 22 leaves maintenance in 2027-04); the dev/smoke scripts run `.ts` directly | [DECIDED] | Recommended by MCP guide; best SDK support; npm/MCPB-friendly if we publish later. |
 | D2 | MCP TS SDK **v2** (`@modelcontextprotocol/server` ^2.5, plus `@modelcontextprotocol/express`, `@modelcontextprotocol/node` and `express` for HTTP) + `zod` ^4.6 | [DECIDED] | Current stable; Sentry & Supabase migrated. |
 | D3 | Transport: stdio **and** stateless Streamable HTTP (R1) in MVP; R2 later (§7.1) | [DECIDED] | Shared `createServer` factory; HTTP adds little code. |
 | D4 | Auth: user's NeoDB personal access token — env `NEODB_TOKEN` (stdio) or `Authorization: Bearer` per request (HTTP) | [DECIDED] | Simplest; tokens never expire. OAuth deferred to R2. |
@@ -80,14 +80,14 @@ Typical requests it should serve:
 | D8 | Tool names prefixed `neodb_`, snake_case, verb-first; every tool also has a human-readable `title` | [DECIDED] | MCP spec (2026-07-28) leaves namespacing to clients, and big vendors (GitHub, Sentry, Supabase) don't prefix; but Anthropic's tool-design guidance recommends service namespacing, Slack/Playwright prefix, and our verbs (`get_item`, `delete_mark`) are generic enough to collide in clients that pass bare names. Cost is small (`mcp__neodb__neodb_search_catalog` = 32 chars; Cursor ~60 per Cursor forum posts, spec/Claude limit 128). No dots (Claude API rejects them). |
 | D9 | Tooling: pnpm (pinned via `packageManager`), plain `tsc` build (no bundler), vitest, Biome (lint+format) + `tsc --noEmit` in CI. HTTP in tests: inject `fetch` into the client and stub it (no msw); end-to-end tests connect the SDK client to the server in-process | [DECIDED] | Matches what the TS SDK, Sentry and Supabase use, minus monorepo/bundler. tsup is unmaintained (successor tsdown); a CLI package needs no bundle. Overkill: changesets, git hooks, coverage gates, dual ESM/CJS. |
 | D10 | License MIT | [DECIDED] | |
-| D11 | (Deferred until npm publishing) npm package name: unscoped `neodb-mcp-server` with "Unofficial" in description/README, **or** scoped `@<npm-user>/neodb-mcp-server` | [DEFERRED] | Unscoped names with a disclaimer are the community norm (`anilist-mcp`, `hardcover-mcp`, `obsidian-mcp`); scoped is the most cautious about looking official. Either way the MCP Registry name is `io.github.<github-user>/neodb-mcp-server`, which shows the owner. |
+| D11 | npm package name: scoped `@shirodune/neodb-mcp-server` (maintainer, 2026-12-18) | [DECIDED] | Unscoped names with a disclaimer are the community norm (`anilist-mcp`, `hardcover-mcp`, `obsidian-mcp-server`), but the scope shows at a glance that it is a personal package and leaves the plain name free in case NeoDB ever wants it. Either way the MCP Registry name is `io.github.<github-user>/neodb-mcp-server`, which shows the owner. |
 | D12 | New marks default to the user's NeoDB `default_visibility` (`GET /api/me/preference`) when `visibility` is not given | [DECIDED] | Respect the user's own setting. Fetched lazily and cached per server instance (process lifetime in stdio, one request in HTTP). If the preference has no value, use private — never public by accident. |
 | D13 | `post_to_fediverse` defaults to `false`, ignoring `default_crosspost` | [DECIDED] | AI-driven bulk edits must not spam the user's linked accounts; user can still ask explicitly. (The mark itself is still visible on NeoDB per its visibility.) |
 | D14 | MVP scope = the 7 tools in §6 | [DECIDED] | Smallest set covering G1–G3; ship early, extend milestone by milestone. |
 | D20 | Planning uses milestones only: each milestone **M*n*** is one release with a fixed tool set (§6 has one subsection per milestone, §11 the list). Ideas not yet scheduled live in the §6 backlog without numbers. The earlier P2/P3/P4 labels are retired (P2 = M3). | [DECIDED] | Two numbering schemes (P for scope, M for delivery) drifted apart (P2 shipped as M3) and confused readers. |
 | D15 | Test against neodb.social with the maintainer's account | [DECIDED] | |
-| D16 | (Deferred) npm release: publish a GitHub Release (tag `vX.Y.Z`) → GitHub Actions publishes to npm via **trusted publishing (OIDC)**, no stored token, provenance automatic; then publishes `server.json` to the official MCP Registry via `mcp-publisher login github-oidc` | [DEFERRED] | Current standard (TS SDK, Supabase, Playwright, Notion). npm write tokens are being phased out for CI. |
-| D17 | MVP distribution: public GitHub repo; self-deploy from source (`pnpm install && pnpm build`). Docker image + GHCR deferred (a Dockerfile and workflow were drafted in commit 83d9484 and removed until there is demand). `package.json` keeps `bin`/`files` but `"private": true` until npm publishing | [DECIDED] | KISS: one install path for MVP; no Docker on the dev machine to verify images. |
+| D16 | npm release: publish a GitHub Release (tag `vX.Y.Z`) → GitHub Actions stages the npm release via **trusted publishing (OIDC)** (no stored token, provenance automatic) and the maintainer approves it (D24); then publishes `server.json` to the official MCP Registry via `mcp-publisher login github-oidc` (details in M7) | [DECIDED] | Current standard (TS SDK, Supabase, Playwright, Notion). npm write tokens are being phased out for CI. |
+| D17 | MVP distribution: public GitHub repo; self-deploy from source (`pnpm install && pnpm build`). Docker image + GHCR deferred (a Dockerfile and workflow were drafted in commit 83d9484 and removed until there is demand). `package.json` kept `"private": true` until npm publishing (M7) | [DECIDED] | KISS: one install path for MVP; no Docker on the dev machine to verify images. |
 
 ## 5. Configuration
 
@@ -270,9 +270,35 @@ Decisions:
 
 - D23 [DECIDED] Do all seven (maintainer, 2026-12-18). Not in scope: checking that a progress type fits the item's category.
 
+### M7 (v0.6.0) — npm and MCP Registry
+
+Install with one line, `npx -y @shirodune/neodb-mcp-server`, and list the server in the official MCP Registry. No tool changes (27 tools). Facts (npm and MCP Registry docs, checked 2026-12-18):
+
+- npm trusted publishing (OIDC from GitHub Actions) is set up on the package's settings page, so the package must exist first: the **first publish is manual** (`npm publish --access public` with 2FA). A new trusted publisher expires unless it publishes within 2 days. It needs npm ≥ 11.5.1 and Node ≥ 22.14 (Node 24 and 26 ship npm 11.21; the workflow uses Node 26), `id-token: write`, the exact workflow filename, and `repository.url` matching the repo. Provenance is automatic. Since 2026-09 a trusted publisher may only *stage* by default (`npm stage publish`, then a 2FA approval on npmjs.com); direct `npm publish` is opt-in per configuration, and npm recommends staging only.
+- MCP Registry (preview): `server.json` (schema `2025-12-11`), name `io.github.shirodune/neodb-mcp-server`, description ≤ 100 chars. It checks ownership through `"mcpName"` in the published `package.json` of that exact npm version, so npm must publish first. Login with `mcp-publisher login github-oidc` (no secret). Published versions cannot be changed or removed, only marked deleted/deprecated.
+
+Changes:
+
+1. `package.json`: name `@shirodune/neodb-mcp-server`, no `private`, `publishConfig.access: public`, `mcpName`, `repository` (object form), `homepage`, `bugs`, `keywords`. The bin stays `neodb-mcp-server` (shebang already in `dist/index.js`).
+2. `server.json` at the repo root: the npm package (stdio) with `NEODB_TOKEN` (required, secret), `NEODB_URL` and `NEODB_READ_ONLY`. A unit test keeps its versions equal to `package.json` and its description ≤ 100 chars.
+3. `.github/workflows/release.yml`, on a published GitHub Release: check that the tag equals the package version → `pnpm check` + build → stage on npm (skipped when that version is already on npm, so a rerun is safe) → wait until the maintainer has approved it and npm serves it → `mcp-publisher` (pinned, cosign-verified) logs in with GitHub OIDC and publishes `server.json`.
+4. Node ≥ 24 (D1): `engines`, CI matrix 24 and 26, `@types/node` ^24, README, AGENTS.md. Breaking for anyone running from source on Node 22.
+5. README: `npx` as the quick start (Claude Code, Claude Desktop, JSON, HTTP mode); from source as the alternative.
+
+Release steps for v0.6.0 (each with the maintainer's approval):
+
+1. Push; CI green; `npm pack` contents checked; the packed tarball installed in an empty folder starts and passes `pnpm smoke` (read-only).
+2. Maintainer, on this machine: `npm login`, then `npm publish --access public` (the first version, without provenance).
+3. GitHub Release `v0.6.0` → the workflow skips npm (already there) and publishes to the MCP Registry.
+4. Trusted publisher on npmjs.com (owner `shirodune`, repo `neodb-mcp-server`, workflow `release.yml`) is added on the day of the next release, because of the 2-day expiry; that release is the first one published by CI. Afterwards: package setting "Require two-factor authentication and disallow tokens".
+
+Decisions:
+
+- D24 [DECIDED] CI stages (`npm stage publish`); the maintainer approves each release on npmjs.com with 2FA (maintainer, 2026-12-18: follow npm's recommendation). A stolen workflow or dependency cannot publish alone. The trusted publisher keeps the default "stage only". The registry step waits up to 30 min for the approval; after that, rerun the workflow (npm is skipped once the version is live). Rejected: direct `npm publish` from CI.
+
 ### Backlog (not scheduled)
 
-- R2 (MCP OAuth), npm + MCP Registry publishing (D11, D16), MCPB bundle, Docker/GHCR, MCP resources/prompts.
+- R2 (MCP OAuth), MCPB bundle, Docker/GHCR, MCP resources/prompts.
 
 ## 7. Behavior
 
@@ -306,11 +332,11 @@ R1 rules:
 
 | Channel | When | Notes |
 |---------|------|-------|
-| Public GitHub repo, run from source | MVP | `pnpm install && pnpm build`, then `node dist/index.js` (stdio or `MCP_TRANSPORT=http`). |
+| Public GitHub repo, run from source | MVP (alternative from M7) | `pnpm install && pnpm build`, then `node dist/index.js` (stdio or `MCP_TRANSPORT=http`). |
 | Docker image on GHCR (`ghcr.io/shirodune/neodb-mcp-server`) | Later | Multi-stage Dockerfile; built and pushed by GitHub Actions on tag `vX.Y.Z` with `GITHUB_TOKEN`. Works for stdio (`docker run -i`) and HTTP (`-p 3000:3000 -e MCP_TRANSPORT=http`). |
 | GitHub Releases | MVP | Release notes per tag. |
 | awesome-mcp-servers PR, Glama | MVP | Listings only. |
-| npm (`npx -y <pkg>`) + official MCP Registry | Later (D11, D16) | Needs an npm account; CI via trusted publishing (OIDC). Registry name `io.github.shirodune/neodb-mcp-server`. |
+| npm (`npx -y @shirodune/neodb-mcp-server`) + official MCP Registry | M7 (D11, D16, D24) | First publish manual; then CI stages via trusted publishing (OIDC) and the maintainer approves with 2FA. Registry name `io.github.shirodune/neodb-mcp-server`. |
 | `.mcpb` bundle, Docker MCP Catalog, one-click cloud deploy | Later / on demand | |
 
 Not used: GitHub Packages (requires auth even to install), `npx github:user/repo` (no versioning; needs a build step at install time), JSR.
@@ -320,8 +346,8 @@ Not used: GitHub Packages (requires auth even to install), `npx github:user/repo
 ```
 neodb-mcp-server/
 ├── SPEC.md / README.md / AGENTS.md / LICENSE
-├── package.json / tsconfig.json / tsconfig.build.json / biome.json / vitest.config.ts
-├── .github/workflows/  # ci.yml (lint, typecheck, test, build)
+├── package.json / server.json (MCP Registry) / tsconfig.json / tsconfig.build.json / biome.json / vitest.config.ts
+├── .github/workflows/  # ci.yml (lint, typecheck, test, build), release.yml (npm + MCP Registry)
 ├── src/
 │   ├── index.ts        # entry: load config, start stdio or HTTP
 │   ├── server.ts       # createServer(client, config): registers tools
@@ -342,6 +368,7 @@ neodb-mcp-server/
 - Snapshot test of `tools/list` so schema/description changes are deliberate.
 - Live checks against the built server (stdio and HTTP): `pnpm smoke` (read-only) and `pnpm smoke:write` (private test data, cleaned up; maintainer's approval) before each release.
 - Model acceptance: every example request in §1 (except the composed one) is given to a real model in headless Claude Code (`claude -p`, only this server's tools) against the maintainer's account; the tool calls and the answer must be right. Write requests ask for private visibility and are cleaned up; they need the maintainer's approval. Not run for M2 at the time (gap found 2026-12-18).
+- Package (from M7): before a release, `npm pack` holds only `dist`, `package.json`, `README.md` and `LICENSE`, and the tarball installed in an empty folder starts and passes `pnpm smoke`.
 - Optional: MCP Inspector (web UI) to eyeball tool descriptions and forms. It is not part of the automated checks, which already cover what its CLI does.
 
 ## 11. Milestones
@@ -353,7 +380,8 @@ neodb-mcp-server/
 5. M4 — Notes, tags, collections (§6) + tests; live write check on private test data (with the maintainer's approval); tag `v0.3.0`. ✅ 2026-12-17
 6. M5 — Batch mark lookup (§6) + tests; live read check; tag `v0.4.0`. ✅ 2026-12-18
 7. M6 — Agent-facing fixes (§6) + tests; live read and write checks; model acceptance (§10) incl. adding a tag to a tagged mark; tag `v0.5.0`. ✅ 2026-12-18
-8. Later — see the §6 backlog.
+8. M7 — npm package + MCP Registry (§6); release workflow; tag `v0.6.0`.
+9. Later — see the §6 backlog.
 
 ## 12. Open questions
 
@@ -391,3 +419,7 @@ neodb-mcp-server/
 - 2026-12-18 — v1.22 M6 specified from an agent-usage review: add/remove tags, edition-aware mark lookup, `neodb_rating`, hide unavailable library search, progress in the progress-shelf list, collections by title, batch-lookup pointers (D23).
 - 2026-12-18 — v1.23 M6 implemented; 115 unit tests; live read checks pass over stdio and HTTP (neodb.social: library search left out, 26 tools listed). In HTTP mode the first request waits for the probe, so a session never sees the tool appear and vanish.
 - 2026-12-18 — v1.24 Live write check passed (adds: add/remove tags, collection by title, progress in the progress-shelf list). Model acceptance on M6 (claude-opus-5-5, 26 tools on neodb.social) passed: §1 reads correct; "Add this Douban link to my wishlist" correct; "I just finished Dune…" now asks which Dune (book, 2021/1984 film, TV) instead of guessing, and with "the book" marks an edition 8/10 private after checking the other editions. New cases on private test data: "Tag Arrival as favourite" used `add_tags` and kept `scifi`; "Have I read Dune?" found the mark on another edition in one `neodb_get_mark` call; "Add Arrival to my Sci-fi favourites" listed collections and added it (by uuid); "Where am I in what I'm reading/watching?" answered page 120 and episode 3 from one `neodb_list_shelf` call. All test data removed (incl. the tags). v0.5.0 released (M6 done).
+- 2026-12-18 — v1.25 D11 decided: scoped `@shirodune/neodb-mcp-server`; D16 decided. M7 drafted from the npm and MCP Registry docs (first publish manual, trusted publisher added on the next release day, `mcpName`, `server.json`, release workflow); D24 open (staged vs direct CI publish). Backlog no longer lists npm.
+- 2026-12-18 — v1.26 D1: Node ≥ 24 (CI on 24 and 26), part of M7.
+- 2026-12-18 — v1.27 D24 decided: CI stages, the maintainer approves each npm release with 2FA.
+- 2026-12-18 — v1.28 M7 implemented: package metadata, `server.json` (valid against the 2025-12-11 schema), version-match test (117 unit tests), `release.yml` (mcp-publisher v1.8.36, `--skip-existing`), README `npx` quick start, Node ≥ 24. Packed tarball (LICENSE, README, package.json, dist) installed in an empty folder: the bin starts via its shebang and `pnpm smoke` passes over stdio and HTTP.
