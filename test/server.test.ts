@@ -16,6 +16,19 @@ describe("tools/list", () => {
   });
 });
 
+describe("instructions", () => {
+  it("match the snapshot, with write rules only when write tools exist", async () => {
+    const client = await connect(stubFetch({}).fetch);
+    const instructions = client.getInstructions();
+    expect(instructions).toMatchSnapshot();
+    expect(instructions).toContain("add_tags");
+
+    const readOnly = await connect(stubFetch({}).fetch, { readOnly: true });
+    expect(readOnly.getInstructions()).toMatchSnapshot();
+    expect(readOnly.getInstructions()).not.toContain("neodb_mark_item");
+  });
+});
+
 describe("neodb_get_me", () => {
   it("returns the compact profile with preferences, without personal fields", async () => {
     const client = await connect(stubFetch(meRoutes).fetch);
