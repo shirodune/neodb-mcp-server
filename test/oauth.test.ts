@@ -107,7 +107,12 @@ async function start(setup: Setup = {}) {
     fetch(base + path, {
       method: "POST",
       redirect: "manual",
-      headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
+      // A browser submits our consent form with our own origin (checked by the Origin validation).
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Cookie: cookie,
+        Origin: publicUrl,
+      },
       body: new URLSearchParams(form),
     });
   return { base, get, post, neodbCalls };
@@ -206,6 +211,8 @@ describe("OAuth sign-in", () => {
     expect(html).toContain("client.test");
     expect(html).toContain(REDIRECT);
     expect(consent.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    // no-referrer would make browsers send "Origin: null" with the form, which is refused.
+    expect(consent.headers.get("referrer-policy")).toBe("same-origin");
     expect(consent.headers.get("set-cookie")).toMatch(
       /^__Host-neodb-mcp-csrf=.+; Path=\/;.*Secure; HttpOnly; SameSite=Lax/,
     );

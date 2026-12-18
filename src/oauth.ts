@@ -648,7 +648,8 @@ const PAGE_HEADERS = {
   "Content-Security-Policy":
     "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
   "X-Frame-Options": "DENY",
-  "Referrer-Policy": "no-referrer",
+  // Not no-referrer: browsers then send "Origin: null" with the consent form, which the Origin check refuses.
+  "Referrer-Policy": "same-origin",
   "Cache-Control": "no-store",
 };
 

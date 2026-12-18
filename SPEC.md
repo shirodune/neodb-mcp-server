@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.34** (2026-12-18) — v0.6.0 released (M7 done). M8 (OAuth, R2) implemented; live sign-in pending.
+> Status: **v1.35** (2026-12-18) — v0.6.0 released (M7 done). M8 (OAuth, R2) implemented and signed in live; release pending.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -499,3 +499,4 @@ neodb-mcp-server/
 - 2026-12-18 — v1.32 M8 drafted from research (NeoDB OAuth source, MCP spec 2026-07-28, SDK v2, claude.ai/Claude Code/ChatGPT docs): `MCP_AUTH=oauth`, own authorization server with CIMD, per-client consent, stateless encrypted tokens wrapping the NeoDB token; D25–D28 open. R2 removed from the non-goals.
 - 2026-12-18 — v1.33 D25–D28 decided as proposed (maintainer): stateless tokens, CIMD only, optional `OAUTH_ALLOWED_USERS`, 1 h / 90 days. NeoDB OAuth facts re-checked against its source (PKCE absent, no expiry/refresh, secret required, exact `read`/`write` scopes, 60 s single-use code, consent every time, dead Deny link, HTML errors).
 - 2026-12-18 — v1.34 M8 implemented: `src/oauth.ts` (metadata, CIMD with an SSRF guard, consent page with CSRF cookie, NeoDB callback, sealed codes/tokens, refresh with a NeoDB check, allow-list), `/mcp` via SDK `requireBearerAuth` with `expectedResource`; 137 unit tests (whole flow in-process; mutations of the CSRF and PKCE checks are caught). The built server boots in OAuth mode, and Claude Code's real CIMD document passes (loopback port ignored). README: "Sign-in with OAuth".
+- 2026-12-18 — v1.35 Live sign-in passed (maintainer, claude.ai custom connector, CIMD, through a temporary Cloudflare tunnel at a maintainer-owned subdomain, `OAUTH_ALLOWED_USERS` = the maintainer): consent page → NeoDB → connected, and a read-only tool call answered with the account. Found and fixed on the way: the consent page sent `Referrer-Policy: no-referrer`, so browsers posted the form with `Origin: null`, which the Origin check refused; now `same-origin`, and the tests post with an Origin (an `Origin: null` mutation fails 10 tests). Refresh after 1 h not tried live (unit-tested). A NeoDB app `neodb-mcp-server` stays registered on neodb.social (NeoDB has no delete endpoint); the tunnel was deleted.
