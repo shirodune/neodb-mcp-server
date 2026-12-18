@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.47** (2026-12-18) — v0.7.3 released (M11, review fixes). Next: see the §6 backlog.
+> Status: **v1.48** (2026-12-18) — v0.7.3 released (M11, review fixes). Next: see the §6 backlog.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -407,7 +407,7 @@ Change: a CIMD client is accepted when `none` is in its `token_endpoint_auth_met
 
 Tests: a full sign-in with ChatGPT's document shape (`private_key_jwt` preferred, `none` supported); an array without `none` is refused, even when the singular field says `none`.
 
-Not verified live: whether ChatGPT's `resource` matches our `${PUBLIC_URL}/mcp`. If it does not, sign-in fails with `invalid_target`; check this on the first real ChatGPT sign-in.
+Verified live (2026-12-18, v0.7.3, read-only, through a temporary tunnel): ChatGPT signed in through both consent pages and answered from the account. It sends `resource=${PUBLIC_URL}/mcp`, as expected. It also asks for `/.well-known/openid-configuration`; the 404 there is fine.
 
 ### M11 (v0.7.3) — fixes from an outside code review
 
@@ -608,3 +608,4 @@ neodb-mcp-server/
 - 2026-12-18 — v1.45 M10 implemented (139 unit tests; reverting the fix fails 2). The built server shows the consent page for ChatGPT's real CIMD document. Version 0.7.2.
 - 2026-12-18 — v1.46 M11 from a Codex full-repository review: 16 confirmed low/medium findings (token redaction, no redirects for secrets, CIMD deadline and size limit, audience-bound sealing, redirect URI rules, per-item mark serialization, import budget, probe retry, collection title limit, release and smoke-script safety, missing tests). Approved by the maintainer, incl. mark serialization.
 - 2026-12-18 — v1.47 M11 implemented: 146 unit tests (7 new). Mutation check: reverting any of 11 fixes (redaction, no redirects, audience binding, streamed size limit, DNS deadline, generic fetch error, redirect URI rules, mark serialization, probe retry, collection limit, import timing) fails a test. Release step simulated with a stub npm (E404 → stage, published → skip, other error → fail). `pnpm smoke` passes over stdio and HTTP; with the port taken it now fails without sending the token. Also fixed: the server printed "listening" on a listen error (Express 5). Version 0.7.3.
+- 2026-12-18 — v1.48 ChatGPT sign-in verified live on v0.7.3 (M10): `resource` is the canonical `/mcp` URL. Temporary tunnel removed.
