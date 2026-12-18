@@ -51,11 +51,33 @@ interface ApiLibrarySearch {
 
 /** How long a library-search probe result is trusted. */
 const LIBRARY_SEARCH_TTL_MS = 60 * 60 * 1000;
+/** After a failed probe (timeout, other error), when to try again (SPEC §6 M11). */
+const LIBRARY_SEARCH_RETRY_MS = 5 * 60 * 1000;
 const librarySearchStatus = new Map<string, { available: boolean; until: number }>();
 const librarySearchProbes = new Map<string, Promise<void>>();
 
-function setLibrarySearch(baseUrl: string, available: boolean): void {
-  librarySearchStatus.set(baseUrl, { available, until: Date.now() + LIBRARY_SEARCH_TTL_MS });
+function setLibrarySearch(
+  baseUrl: string,
+  available: boolean,
+  ttlMs = LIBRARY_SEARCH_TTL_MS,
+): void {
+  librarySearchStatus.set(baseUrl, { available, until: Date.now() + ttlMs });
+}
+
+const markQueues = new Map<string, Promise<unknown>>();
+
+/** Runs `task` after every earlier task with the same key has settled. */
+function oneAtATime<T>(key: string, task: () => Promise<T>): Promise<T> {
+  const run = (markQueues.get(key) ?? Promise.resolve()).then(task, task);
+  const done = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  markQueues.set(key, done);
+  void done.then(() => {
+    if (markQueues.get(key) === done) markQueues.delete(key);
+  });
+  return run;
 }
 
 /** True when library search answered 503 on this instance within the last hour. */
@@ -66,7 +88,8 @@ export function librarySearchUnavailable(baseUrl: string): boolean {
 
 /**
  * Checks once per hour and instance whether library search works (neodb.social answers 503),
- * so the tool can be left out. Never throws; other errors leave the status unknown.
+ * so the tool can be left out. Never throws; after other errors the tool stays and the probe is
+ * retried after 5 minutes.
  */
 export function probeLibrarySearch(client: NeoDBClient, timeoutMs = 5000): Promise<void> {
   const status = librarySearchStatus.get(client.baseUrl);
@@ -83,6 +106,9 @@ export function probeLibrarySearch(client: NeoDBClient, timeoutMs = 5000): Promi
         (error) => {
           if (error instanceof NeoDBError && error.status === 503) {
             setLibrarySearch(client.baseUrl, false);
+          } else {
+            // Unknown: keep the tool, and do not make every request wait for a failing probe.
+            setLibrarySearch(client.baseUrl, true, LIBRARY_SEARCH_RETRY_MS);
           }
         },
       )
@@ -409,84 +435,88 @@ export function registerShelfTools(
       }),
       annotations: WRITE,
     },
-    async (args, ctx) => {
-      const signal = ctx.mcpReq.signal;
-      if (args.tags && (args.add_tags || args.remove_tags)) {
-        throw new Error(
-          "Pass either tags (replaces all) or add_tags/remove_tags (keeps the rest), not both.",
+    // Read, merge, replace: edits of one item must not interleave (SPEC §6 M11).
+    (args, ctx) =>
+      oneAtATime(`${client.baseUrl} ${args.item_uuid}`, async () => {
+        const signal = ctx.mcpReq.signal;
+        if (args.tags && (args.add_tags || args.remove_tags)) {
+          throw new Error(
+            "Pass either tags (replaces all) or add_tags/remove_tags (keeps the rest), not both.",
+          );
+        }
+        const current = await orUndefined(
+          client.get<ApiMark>(markPath(args.item_uuid), { signal }),
         );
-      }
-      const current = await orUndefined(client.get<ApiMark>(markPath(args.item_uuid), { signal }));
-      const tagsChange =
-        args.add_tags || args.remove_tags
-          ? [
-              ...new Set(
-                [...(current?.tags ?? []), ...(args.add_tags ?? [])].filter(
-                  (tag) => !args.remove_tags?.includes(tag),
+        const tagsChange =
+          args.add_tags || args.remove_tags
+            ? [
+                ...new Set(
+                  [...(current?.tags ?? []), ...(args.add_tags ?? [])].filter(
+                    (tag) => !args.remove_tags?.includes(tag),
+                  ),
                 ),
-              ),
-            ]
-          : args.tags;
-      const shelf = args.shelf ?? current?.shelf_type;
-      if (!shelf) {
-        throw new Error(
-          `Item ${args.item_uuid} is not marked yet; pass shelf (${SHELVES.join(", ")}) to create a mark.`,
-        );
-      }
-      if (args.progress && shelf !== "progress") {
-        throw new Error(
-          `Progress is kept only on the progress shelf, but the mark would be on '${shelf}'. ` +
-            "Pass shelf 'progress' together with progress, or leave progress out.",
-        );
-      }
+              ]
+            : args.tags;
+        const shelf = args.shelf ?? current?.shelf_type;
+        if (!shelf) {
+          throw new Error(
+            `Item ${args.item_uuid} is not marked yet; pass shelf (${SHELVES.join(", ")}) to create a mark.`,
+          );
+        }
+        if (args.progress && shelf !== "progress") {
+          throw new Error(
+            `Progress is kept only on the progress shelf, but the mark would be on '${shelf}'. ` +
+              "Pass shelf 'progress' together with progress, or leave progress out.",
+          );
+        }
 
-      // Only progress given for an existing mark: skip the mark POST, which updates the timeline post.
-      const progressOnly =
-        current !== undefined &&
-        args.progress !== undefined &&
-        !args.post_to_fediverse &&
-        [
-          args.shelf,
-          args.rating,
-          args.comment,
-          tagsChange,
-          args.visibility,
-          args.created_time,
-        ].every((v) => v === undefined);
+        // Only progress given for an existing mark: skip the mark POST, which updates the timeline post.
+        const progressOnly =
+          current !== undefined &&
+          args.progress !== undefined &&
+          !args.post_to_fediverse &&
+          [
+            args.shelf,
+            args.rating,
+            args.comment,
+            tagsChange,
+            args.visibility,
+            args.created_time,
+          ].every((v) => v === undefined);
 
-      if (!progressOnly) {
-        const visibility =
-          args.visibility !== undefined
-            ? visibilityValue(args.visibility)
-            : (current?.visibility ?? (await defaultVisibility(getPreference, signal)));
-        const createdTime =
-          args.created_time ??
-          (current && current.shelf_type === shelf ? current.created_time : undefined);
-        await client.request("POST", markPath(args.item_uuid), {
-          body: {
-            shelf_type: shelf,
-            visibility,
-            rating_grade: args.rating ?? current?.rating_grade ?? 0,
-            comment_text: args.comment ?? current?.comment_text ?? "",
-            tags: tagsChange ?? current?.tags ?? [],
-            ...(createdTime ? { created_time: createdTime } : {}),
-            post_to_fediverse: args.post_to_fediverse,
-          },
-          signal,
-        });
-      }
+        if (!progressOnly) {
+          const visibility =
+            args.visibility !== undefined
+              ? visibilityValue(args.visibility)
+              : (current?.visibility ?? (await defaultVisibility(getPreference, signal)));
+          const createdTime =
+            args.created_time ??
+            (current && current.shelf_type === shelf ? current.created_time : undefined);
+          await client.request("POST", markPath(args.item_uuid), {
+            body: {
+              shelf_type: shelf,
+              visibility,
+              rating_grade: args.rating ?? current?.rating_grade ?? 0,
+              comment_text: args.comment ?? current?.comment_text ?? "",
+              tags: tagsChange ?? current?.tags ?? [],
+              ...(createdTime ? { created_time: createdTime } : {}),
+              post_to_fediverse: args.post_to_fediverse,
+            },
+            signal,
+          });
+        }
 
-      // On other shelves NeoDB has already dropped the progress.
-      if (args.progress !== undefined && shelf === "progress") {
-        const path = `${markPath(args.item_uuid)}/progress`;
-        if (args.progress) await client.request("POST", path, { body: args.progress, signal });
-        else await client.request("DELETE", path, { signal });
-      }
+        // On other shelves NeoDB has already dropped the progress.
+        if (args.progress !== undefined && shelf === "progress") {
+          const path = `${markPath(args.item_uuid)}/progress`;
+          if (args.progress) await client.request("POST", path, { body: args.progress, signal });
+          else await client.request("DELETE", path, { signal });
+        }
 
-      const saved = await readMark(args.item_uuid, signal);
-      if (!saved) throw new Error("NeoDB accepted the mark but it could not be read back.");
-      return jsonResult(saved);
-    },
+        const saved = await readMark(args.item_uuid, signal);
+        if (!saved) throw new Error("NeoDB accepted the mark but it could not be read back.");
+        return jsonResult(saved);
+      }),
   );
 
   server.registerTool(

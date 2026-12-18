@@ -126,6 +126,29 @@ describe("neodb_get_item", () => {
     expect(resultJson(result)).toMatchObject({ status: "pending", retry_after_seconds: 0 });
   });
 
+  it("counts the import steps from the first request, not from the end of each (SPEC §6 M11)", async () => {
+    const pending = stubFetch({
+      "GET /api/catalog/fetch": () =>
+        Response.json({ message: "Fetch in progress" }, { status: 202 }),
+    });
+    const slow: typeof pending.fetch = async (input, init) => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return pending.fetch(input, init);
+    };
+    const client = await connect(slow, {
+      readOnly: false,
+      importWait: { intervalMs: 100, budgetMs: 300 },
+    });
+    const started = Date.now();
+    await client.callTool({
+      name: "neodb_get_item",
+      arguments: { ref: "https://www.imdb.com/title/tt0000002/" },
+    });
+    // Fetches start at 0, 100, 200 and 300 ms; the old timing needed 4 × 100 + 3 × 100 = 700 ms.
+    expect(pending.calls).toHaveLength(4);
+    expect(Date.now() - started).toBeLessThan(600);
+  });
+
   it.each([
     [422, /cannot import this link.*neodb_search_catalog/],
     [404, /No NeoDB item found/],

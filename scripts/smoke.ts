@@ -4,7 +4,6 @@
  */
 import { strict as assert } from "node:assert";
 import { spawn } from "node:child_process";
-import { setTimeout as sleep } from "node:timers/promises";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { getDefaultEnvironment, StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
@@ -23,9 +22,10 @@ if (mode === "http") {
   const port = "3999";
   child = spawn("node", ["dist/index.js"], {
     env: { ...getDefaultEnvironment(), MCP_TRANSPORT: "http", PORT: port, NEODB_URL: neodbUrl },
-    stdio: ["ignore", "inherit", "inherit"],
+    stdio: ["ignore", "inherit", "pipe"],
   });
-  await sleep(1000);
+  // Send the token only once our own server says it is listening (SPEC §6 M11).
+  await waitForListening(child);
   await client.connect(
     new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp`), {
       requestInit: { headers: { Authorization: `Bearer ${token}` } },
@@ -143,4 +143,25 @@ try {
 } finally {
   await client.close();
   child?.kill();
+}
+
+/** Resolves when the child logs that it is listening; rejects if it exits or takes over 10 s. */
+function waitForListening(proc: ReturnType<typeof spawn>): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error("the HTTP server did not start in 10 s")),
+      10_000,
+    );
+    proc.once("exit", (code) => {
+      clearTimeout(timer);
+      reject(new Error(`the HTTP server exited (code ${code}); is the port in use?`));
+    });
+    proc.stderr?.on("data", (chunk: Buffer) => {
+      process.stderr.write(chunk);
+      if (chunk.toString().includes("listening on http://")) {
+        clearTimeout(timer);
+        resolve();
+      }
+    });
+  });
 }

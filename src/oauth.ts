@@ -30,6 +30,7 @@ const CODE_TTL = 60;
 const ACCESS_TTL = 60 * 60;
 const REFRESH_TTL = 90 * 24 * 60 * 60;
 const CLIENT_DOC_MAX_BYTES = 64 * 1024;
+const CLIENT_DOC_TIMEOUT_MS = 5_000;
 const CSRF_COOKIE = "__Host-neodb-mcp-csrf";
 const STATE_COOKIE = "__Host-neodb-mcp-state";
 const PKCE_CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
@@ -47,6 +48,8 @@ export interface OAuthOptions {
   lookup?: (hostname: string) => Promise<string[]>;
   /** Current time in milliseconds (tests). */
   now?: () => number;
+  /** Deadline for fetching a client metadata document, DNS included (tests). */
+  clientDocTimeoutMs?: number;
 }
 
 export interface OAuthServer {
@@ -78,9 +81,10 @@ export function createOAuthServer(options: OAuthOptions): OAuthServer {
   const fetchFn = options.fetch ?? fetch;
   const lookup = options.lookup ?? defaultLookup;
   const now = options.now ?? Date.now;
-  const sealer = new Sealer(config.secret, now);
   const issuer = config.publicUrl;
   const resource = `${issuer}/mcp`;
+  const sealer = new Sealer(config.secret, resource, now);
+  const clientDocTimeoutMs = options.clientDocTimeoutMs ?? CLIENT_DOC_TIMEOUT_MS;
   const resourceMetadataUrl = `${issuer}/.well-known/oauth-protected-resource/mcp`;
   const callbackUrl = `${issuer}/oauth/callback`;
   const neodbHost = new URL(baseUrl).host;
@@ -146,7 +150,7 @@ export function createOAuthServer(options: OAuthOptions): OAuthServer {
     }
     let client: ClientMetadata;
     try {
-      client = await loadClient(clientId, fetchFn, lookup);
+      client = await loadClient(clientId, fetchFn, lookup, clientDocTimeoutMs);
     } catch (error) {
       return errorPage(res, 400, `The app could not be verified: ${(error as Error).message}`);
     }
@@ -374,6 +378,8 @@ export function createOAuthServer(options: OAuthOptions): OAuthServer {
           client_secret: config.neodbClientSecret,
           redirect_uri: callbackUrl,
         }),
+        // The body carries the client secret: never re-send it to another host (SPEC §6 M11).
+        redirect: "error",
         signal: AbortSignal.timeout(30_000),
       });
     } catch (error) {
@@ -400,6 +406,7 @@ export function createOAuthServer(options: OAuthOptions): OAuthServer {
           client_id: config.neodbClientId,
           client_secret: config.neodbClientSecret,
         }),
+        redirect: "error",
         signal: AbortSignal.timeout(10_000),
       });
     } catch {
@@ -430,23 +437,32 @@ export function createOAuthServer(options: OAuthOptions): OAuthServer {
   return { router, verifier, resource: new URL(resource), resourceMetadataUrl };
 }
 
-/** Encrypts and authenticates small JSON payloads; the kind is bound as associated data. */
+/**
+ * Encrypts and authenticates small JSON payloads. The kind and the audience are bound as
+ * associated data, so a value sealed for another kind or deployment never opens (SPEC §6 M11).
+ */
 class Sealer {
   readonly #key: Buffer;
+  readonly #audience: string;
   readonly #now: () => number;
 
-  constructor(secret: Buffer, now: () => number) {
+  constructor(secret: Buffer, audience: string, now: () => number) {
     this.#key = Buffer.from(
       hkdfSync("sha256", secret, Buffer.alloc(0), "neodb-mcp-server oauth v1", 32),
     );
+    this.#audience = audience;
     this.#now = now;
+  }
+
+  #aad(kind: string): Buffer {
+    return Buffer.from(`${kind}\n${this.#audience}`);
   }
 
   seal(kind: string, payload: object, ttlSeconds: number): string {
     const exp = Math.floor(this.#now() / 1000) + ttlSeconds;
     const iv = randomBytes(12);
     const cipher = createCipheriv("aes-256-gcm", this.#key, iv);
-    cipher.setAAD(Buffer.from(kind));
+    cipher.setAAD(this.#aad(kind));
     const body = Buffer.concat([
       cipher.update(JSON.stringify({ ...payload, exp })),
       cipher.final(),
@@ -461,7 +477,7 @@ class Sealer {
       const raw = Buffer.from(value, "base64url");
       if (raw.length < 12 + 16 + 2) return undefined;
       const decipher = createDecipheriv("aes-256-gcm", this.#key, raw.subarray(0, 12));
-      decipher.setAAD(Buffer.from(kind));
+      decipher.setAAD(this.#aad(kind));
       decipher.setAuthTag(raw.subarray(raw.length - 16));
       const json = Buffer.concat([
         decipher.update(raw.subarray(12, raw.length - 16)),
@@ -485,6 +501,7 @@ async function loadClient(
   clientId: string,
   fetchFn: FetchFn,
   lookup: (hostname: string) => Promise<string[]>,
+  timeoutMs: number,
 ): Promise<ClientMetadata> {
   let url: URL;
   try {
@@ -495,26 +512,33 @@ async function loadClient(
   if (url.protocol !== "https:" || url.username || url.password || url.hash) {
     throw new Error("client_id must be the https URL of a client metadata document.");
   }
+  // One deadline for DNS, connect and body (SPEC §6 M11).
+  const deadline = AbortSignal.timeout(timeoutMs);
   // SSRF guard: only fetch from public addresses.
   const hostname = url.hostname.replace(/^\[|\]$/g, "");
-  const addresses = await lookup(hostname).catch(() => [] as string[]);
+  const addresses = await untilAborted(lookup(hostname), deadline).catch(() => [] as string[]);
+  if (deadline.aborted) throw new Error(`${url.host} did not answer in time.`);
   if (addresses.length === 0 || !addresses.every(isPublicAddress)) {
     throw new Error(`${url.host} does not resolve to a public address.`);
   }
   let response: globalThis.Response;
+  let body: string;
   try {
     response = await fetchFn(url, {
       headers: { Accept: "application/json" },
       redirect: "error",
-      signal: AbortSignal.timeout(5_000),
+      signal: deadline,
     });
+    body = response.ok ? await readLimited(response, CLIENT_DOC_MAX_BYTES) : "";
   } catch (error) {
-    throw new Error(`could not fetch ${clientId}: ${(error as Error).message}`);
+    if (error instanceof TooLargeError) throw error;
+    // The reason (refused, TLS, timeout) stays in the log: on the page it could map a private network.
+    console.error(
+      `[neodb-mcp-server] OAuth: fetching ${clientId} failed: ${(error as Error).message}`,
+    );
+    throw new Error(`could not fetch ${clientId}.`);
   }
   if (!response.ok) throw new Error(`${clientId} answered HTTP ${response.status}.`);
-  const body = await response.text();
-  if (Buffer.byteLength(body) > CLIENT_DOC_MAX_BYTES)
-    throw new Error("the client metadata document is too large.");
   let doc: Record<string, unknown>;
   try {
     doc = JSON.parse(body) as Record<string, unknown>;
@@ -549,6 +573,33 @@ async function loadClient(
       ? doc.client_name.trim()
       : url.host;
   return { name: name.slice(0, 100), redirectUris };
+}
+
+class TooLargeError extends Error {}
+
+/** Reads a response body as UTF-8, stopping as soon as it exceeds maxBytes. */
+async function readLimited(response: globalThis.Response, maxBytes: number): Promise<string> {
+  const tooLarge = () => new TooLargeError("the client metadata document is too large.");
+  if (Number(response.headers.get("content-length")) > maxBytes) throw tooLarge();
+  if (!response.body) return "";
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  // Throwing inside the loop cancels the stream.
+  for await (const chunk of response.body) {
+    size += chunk.byteLength;
+    if (size > maxBytes) throw tooLarge();
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+/** Settles like `promise`, or rejects when `signal` aborts first. */
+function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(signal.reason);
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+    promise.then(resolve, reject);
+  });
 }
 
 async function defaultLookup(hostname: string): Promise<string[]> {
@@ -587,8 +638,18 @@ export function isPublicAddress(address: string): boolean {
   return !NON_PUBLIC.check(address, family === 6 ? "ipv6" : "ipv4");
 }
 
-/** Exact match, except that the port is ignored for http loopback redirects (RFC 8252). */
+/**
+ * Exact match, except that the port is ignored for http loopback redirects (RFC 8252).
+ * A redirect URI with a fragment or user info is never allowed.
+ */
 export function redirectAllowed(requested: string, registered: string[]): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(requested);
+  } catch {
+    return false;
+  }
+  if (parsed.hash || requested.includes("#") || parsed.username || parsed.password) return false;
   if (registered.includes(requested)) return true;
   const loopback = (value: string): URL | undefined => {
     try {

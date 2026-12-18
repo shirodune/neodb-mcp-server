@@ -74,7 +74,9 @@ export function startHttp(
   oauth?: OAuthServer,
 ): Server {
   const app = createHttpApp(config, makeServer, oauth);
-  const server = app.listen(config.port, config.host, () => {
+  // Express 5 also calls this on a listen error, which the "error" handler below reports.
+  const server = app.listen(config.port, config.host, (error?: Error) => {
+    if (error) return;
     console.error(`neodb-mcp-server listening on http://${config.host}:${config.port}/mcp`);
     if (oauth) console.error(`OAuth sign-in on; clients connect to ${oauth.resource.href}`);
   });

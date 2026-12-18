@@ -11,6 +11,26 @@ function client(routes: Parameters<typeof stubFetch>[0]) {
 }
 
 describe("NeoDBClient", () => {
+  it("never puts the token in error messages (SPEC §6 M11)", async () => {
+    const transport = new NeoDBClient({
+      baseUrl: BASE_URL,
+      token: TOKEN,
+      fetch: async () => {
+        throw new Error(`Headers.append: "Bearer ${TOKEN}" is an invalid header value.`);
+      },
+    });
+    const sent = await transport.get("/api/me").catch((e: Error) => e.message);
+    expect(sent).toContain("Bearer ***");
+    expect(sent).not.toContain(TOKEN);
+
+    const { neodb } = client({
+      "GET /api/me": () => Response.json({ detail: `bad token ${TOKEN}` }, { status: 400 }),
+    });
+    const echoed = await neodb.get("/api/me").catch((e: Error) => e.message);
+    expect(echoed).toContain("bad token ***");
+    expect(echoed).not.toContain(TOKEN);
+  });
+
   it("sends the bearer token and query parameters, skipping undefined ones", async () => {
     const { neodb, calls } = client({ "GET /api/catalog/search": () => ({ data: [] }) });
     await neodb.get("/api/catalog/search", {

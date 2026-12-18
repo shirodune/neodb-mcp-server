@@ -212,13 +212,20 @@ describe("neodb_get_marks", () => {
     });
   });
 
-  it("accepts at most 20 uuids", async () => {
-    const client = await connect(stubFetch({}).fetch);
+  it("accepts at most 20 uuids, before asking NeoDB", async () => {
+    const { fetch, calls } = stubFetch({});
+    const client = await connect(fetch);
+    const uuids = Array.from(
+      { length: 21 },
+      (_, i) => `${"A".repeat(20)}${String(i).padStart(2, "0")}`,
+    );
     const result = await client.callTool({
       name: "neodb_get_marks",
-      arguments: { item_uuids: Array(21).fill(UUID) },
+      arguments: { item_uuids: uuids },
     });
     expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toMatch(/20/);
+    expect(calls).toHaveLength(0);
   });
 });
 
@@ -239,6 +246,25 @@ describe("neodb_mark_item", () => {
       post_to_fediverse: false,
     });
     expect(resultJson(result)).toMatchObject({ marked: true, shelf: "wishlist" });
+  });
+
+  it("runs parallel edits of one item one after another, so none is lost (SPEC §6 M11)", async () => {
+    const store = markStore(existingMark);
+    // Slow responses let unserialized calls read the same old mark before either writes.
+    const slow: typeof store.fetch = async (input, init) => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return store.fetch(input, init);
+    };
+    const client = await connect(slow);
+    await Promise.all([
+      client.callTool({ name: "neodb_mark_item", arguments: { item_uuid: UUID, rating: 9 } }),
+      client.callTool({
+        name: "neodb_mark_item",
+        arguments: { item_uuid: UUID, add_tags: ["fav"] },
+      }),
+    ]);
+    const posts = store.calls.filter((c) => c.method === "POST").map((c) => c.body);
+    expect(posts.at(-1)).toMatchObject({ rating_grade: 9, tags: ["scifi", "fav"] });
   });
 
   it("falls back to private if the preference has no default visibility", async () => {
@@ -637,6 +663,11 @@ describe("neodb_search_library", () => {
     );
     expect(librarySearchUnavailable(BASE_URL)).toBe(false);
     expect(await toolNames(broken.fetch)).toContain("neodb_search_library");
+    // A failed probe is not repeated on every request (SPEC §6 M11).
+    await probeLibrarySearch(
+      new NeoDBClient({ baseUrl: BASE_URL, token: TOKEN, fetch: broken.fetch }),
+    );
+    expect(broken.calls.filter((c) => c.url.pathname === "/api/me/search")).toHaveLength(1);
   });
 
   it("suggests neodb_list_shelf when search is unavailable (503)", async () => {

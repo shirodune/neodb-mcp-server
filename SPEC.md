@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.45** (2026-12-18) — v0.7.2 released (M10, ChatGPT sign-in fix). Next: see the §6 backlog.
+> Status: **v1.47** (2026-12-18) — v0.7.3 released (M11, review fixes). Next: see the §6 backlog.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -164,7 +164,7 @@ NeoDB's catalog is built by fetching metadata from external sites (Douban, IMDb,
 | Status | Meaning | Server behavior |
 |--------|---------|-----------------|
 | 302 | Already in catalog (also for the instance's own item URLs) | Follow `url`, return item |
-| 202 | Fetch queued | Fetch again at 15, 30 and 45 s (budget 45 s, below common client timeouts of ~60 s); if still pending return `{status: "pending", retry_after_seconds: 15}` so the model can call again |
+| 202 | Fetch queued | Fetch again at 15, 30 and 45 s after the first request started, not after each one ended (budget 45 s, below common client timeouts of ~60 s); if still pending return `{status: "pending", retry_after_seconds: 15}` so the model can call again |
 | 422 | Site not supported | Error: suggest `neodb_search_catalog` |
 | 404 | Instance URL that matches no item | Error |
 | 429 | Too many requests | Error: retry later |
@@ -264,9 +264,9 @@ Changes (no new tools; 27 in total):
 1. **Tags without data loss.** `neodb_mark_item` gets `add_tags` and `remove_tags` (applied to the current tags, case-sensitive, duplicates dropped). `tags` still replaces all; passing `tags` together with `add_tags`/`remove_tags` is an error.
 2. **Editions and seasons.** When `neodb_get_mark` finds no mark on a book edition, it checks the other editions of the work (sibling list up to 100, then batch mark lookup) and returns the marks found as `marked_editions`. Descriptions of `neodb_search_catalog`, `neodb_get_mark` and `neodb_get_marks` say that the user's mark is on one edition/season: for "Have I read/watched X?" check all candidates with `neodb_get_marks`, and a book with `neodb_get_mark` (other editions included).
 3. **No rating mix-up.** Compact items name the community score `neodb_rating` / `neodb_rating_count`; `rating` is only ever the user's own.
-4. **Unavailable library search is hidden.** The server probes library search (`GET /api/me/search?q=neodb&scope=library`); on 503 it leaves `neodb_search_library` out of the tool list. The result is cached per instance for 1 h. Probed before serving (stdio: at start; HTTP: before the first request, then once an hour), with a 5 s timeout; on a timeout or another error the tool stays. A 503 during a call also marks it unavailable.
+4. **Unavailable library search is hidden.** The server probes library search (`GET /api/me/search?q=neodb&scope=library`); on 503 it leaves `neodb_search_library` out of the tool list. The result is cached per instance for 1 h. Probed before serving (stdio: at start; HTTP: before the first request, then once an hour), with a 5 s timeout; on a timeout or another error the tool stays, and the probe is retried after 5 min, not on every request (M11). A 503 during a call also marks it unavailable.
 5. **Progress on the progress shelf.** `neodb_list_shelf` with `shelf: progress` adds each mark's `progress` (fetched per mark, at most 5 at a time; a failed fetch leaves it out).
-6. **Collections by title.** The collection tools take `collection`: a uuid or the exact title (case-insensitive; an error lists the uuids if several match, or says none does). `neodb_save_collection` uses `collection` to pick the one to edit and `title` for its (new) title.
+6. **Collections by title.** The collection tools take `collection`: a uuid or the exact title (case-insensitive; an error lists the uuids if several match, or says none does). Title lookup reads at most 20 pages of 50; if the user has more collections, it asks for the uuid instead of guessing (M11). `neodb_save_collection` uses `collection` to pick the one to edit and `title` for its (new) title.
 7. **Point to batch lookup.** `neodb_list_tag_items` and `neodb_search_library` point to `neodb_get_marks` instead of `neodb_get_mark`.
 
 Breaking for clients that parse output or pass arguments: item `rating`/`rating_count` renamed (3), `collection_uuid` argument renamed to `collection` (6). Acceptable before 1.0.
@@ -338,14 +338,14 @@ Design (proposed):
    - `POST /oauth/token`.
 3. **Clients (CIMD).**
    - `client_id` must be an https URL. The server fetches the document: 5 s timeout, ≤ 64 KB, no redirects, and only public addresses, as an SSRF guard.
-   - The document's `client_id` must equal the URL, and `redirect_uri` must be one of its `redirect_uris`: an exact match, except that the port is ignored for `http://localhost` and `http://127.0.0.1`.
+   - The document's `client_id` must equal the URL, and `redirect_uri` must be one of its `redirect_uris`: an exact match, except that the port is ignored for `http://localhost`, `http://127.0.0.1` and `http://[::1]` (RFC 8252). A `redirect_uri` with a fragment or user info is refused (M11).
    - PKCE `S256` and an exact `resource` are required (`resource` may be omitted, and then defaults to the canonical URL).
 4. **Consent page.**
    - Every sign-in shows a minimal HTML page with: the client's name and `client_id` host, the redirect host (with a warning for localhost), the NeoDB instance, and the access requested (read and write, or read only).
    - CSRF: a random `__Host-` cookie (Secure, HttpOnly, SameSite=Lax) set on GET must match the form. The page sends `frame-ancestors 'none'` and `X-Frame-Options: DENY`.
    - On Allow, a second `__Host-` cookie binds the NeoDB `state` to this browser. `/oauth/callback` checks it, and it lasts 10 min.
 5. **Stateless tokens.**
-   - Every artifact is AES-256-GCM-encrypted JSON under a key derived from `OAUTH_SECRET`: the upstream `state`, our code (60 s), access token (1 h) and refresh token (90 days). Each carries a type, an expiry, the client and the audience; codes and tokens also carry the NeoDB token.
+   - Every artifact is AES-256-GCM-encrypted JSON under a key derived from `OAUTH_SECRET`: the upstream `state`, our code (60 s), access token (1 h) and refresh token (90 days). Each carries a type, an expiry and the client, and is bound to its type and the audience (the canonical URL) as AES-GCM associated data, so nothing sealed by another deployment opens here even with the same secret (M11); codes and tokens also carry the NeoDB token.
    - `/mcp` decrypts the bearer token, checks its type, audience and expiry, and uses the NeoDB token inside. Clients never see a NeoDB token.
    - A refresh returns a new access token and a new refresh token. It first checks the NeoDB token (`GET /api/me`) and answers `invalid_grant` if NeoDB rejects it, so the client asks the user to sign in again.
 6. **Sign-out and revocation.**
@@ -408,6 +408,45 @@ Change: a CIMD client is accepted when `none` is in its `token_endpoint_auth_met
 Tests: a full sign-in with ChatGPT's document shape (`private_key_jwt` preferred, `none` supported); an array without `none` is refused, even when the singular field says `none`.
 
 Not verified live: whether ChatGPT's `resource` matches our `${PUBLIC_URL}/mcp`. If it does not, sign-in fails with `invalid_target`; check this on the first real ChatGPT sign-in.
+
+### M11 (v0.7.3) — fixes from an outside code review
+
+A full-repository review with Codex (2026-12-18, read-only, on a copy without `.env`) reported 17 findings. Each was checked against the code: 16 hold, all low to medium. The 5 that Codex rated high were downgraded after checking, as below. One is not a bug: `progress: null` on another shelf, where NeoDB already drops progress. No tool or schema changes.
+
+Security:
+
+1. **No token in errors.** `NeoDBClient` replaces its token with `***` in every error message, including transport errors and NeoDB's own `message`/`detail`. Example: Node puts the whole header, token included, in its error when a token contains a line break.
+2. **No redirects for secrets.** The NeoDB `/oauth/token` and `/oauth/revoke` requests carry the client secret in the body and use `redirect: "error"`, so a 307/308 cannot re-send it to another host.
+3. **CIMD fetch hardening** (M8 §3):
+   - One 5 s deadline covers DNS, connect and body.
+   - The 64 KB limit is enforced while reading.
+   - The error page no longer shows why a fetch failed (refused, TLS, timeout), which could be used to probe a private network. The reason goes to the server log.
+
+   DNS rebinding between the address check and the connect stays possible. It is low risk: only https is fetched, and a private host cannot present a valid certificate for the attacker's name, so the request is not sent.
+4. **Audience binding** (M8 §5): every sealed value, including the consent request, the upstream state and our code, is bound to the audience. Before this, only access and refresh tokens checked it.
+5. **Redirect URIs**: fragments and user info are refused; `[::1]` is listed in the SPEC.
+
+Correctness:
+
+6. **Concurrent mark edits.** NeoDB has no conditional update, so two parallel `neodb_mark_item` calls on one item (read, merge, replace) could drop one change. Calls for the same instance and item now run one after another within the process.
+7. **Import budget.** The 15 s steps count from the first request, so slow requests no longer stretch the total (External URL import).
+8. **Library-search probe.** After a timeout or another error the result is kept for 5 min, so HTTP requests do not all wait 5 s for a failing probe (M6 §4).
+9. **Collections by title.** If the 20-page limit is reached before the last page, title lookup asks for the uuid (M6 §6).
+
+Release and scripts:
+
+10. **`release.yml`.** npm is staged only when `npm view` reports E404. Any other failure stops the job, instead of trying to stage a version that may exist.
+11. **`pnpm smoke`, HTTP mode.** It waits for the server's "listening" line and fails if the child exits, so the token is never sent to another process on the port. Testing this found a server bug: Express 5 also calls the `listen` callback on an error, so the server printed "listening" before reporting `EADDRINUSE`. It now prints only on success.
+12. **`pnpm smoke:write`.** It refuses to run if one of its test tag names is already used on an item, so cleanup cannot delete a user's tag.
+
+Tests (the review also found tests that did not test what they claimed):
+
+- A wrong `redirect_uri` at the token endpoint.
+- An access token from another deployment with the same secret is refused at `/mcp`, and a code from it is refused at `/oauth/token`.
+- `neodb_get_marks` with 21 distinct uuids is refused before any NeoDB call.
+- Plus a test for each fix above that can run offline.
+
+Security fixes also get a mutation check: reverting the fix must fail a test.
 
 ### Backlog (not scheduled)
 
@@ -507,7 +546,8 @@ neodb-mcp-server/
 9. M8 — remote sign-in with OAuth (R2, §6) + tests; live sign-in from a real client with the maintainer; tag `v0.7.0`. ✅ 2026-12-18
 10. M9 — server instructions (§6) + tests; model acceptance; tag `v0.7.1`. ✅ 2026-12-18
 11. M10 — ChatGPT sign-in fix (§6) + tests; tag `v0.7.2`. ✅ 2026-12-18
-12. Later — see the §6 backlog.
+12. M11 — fixes from the outside code review (§6); tag `v0.7.3`. ✅ 2026-12-18
+13. Later — see the §6 backlog.
 
 ## 12. Open questions
 
@@ -566,3 +606,5 @@ neodb-mcp-server/
 - 2026-12-18 — v1.43 D30: no directory listings (Claude, ChatGPT); self-deployment only.
 - 2026-12-18 — v1.44 M10: accept CIMD clients whose `token_endpoint_auth_methods_supported` includes `none` (ChatGPT, MCP SEP-3149); the singular field is only a preference.
 - 2026-12-18 — v1.45 M10 implemented (139 unit tests; reverting the fix fails 2). The built server shows the consent page for ChatGPT's real CIMD document. Version 0.7.2.
+- 2026-12-18 — v1.46 M11 from a Codex full-repository review: 16 confirmed low/medium findings (token redaction, no redirects for secrets, CIMD deadline and size limit, audience-bound sealing, redirect URI rules, per-item mark serialization, import budget, probe retry, collection title limit, release and smoke-script safety, missing tests). Approved by the maintainer, incl. mark serialization.
+- 2026-12-18 — v1.47 M11 implemented: 146 unit tests (7 new). Mutation check: reverting any of 11 fixes (redaction, no redirects, audience binding, streamed size limit, DNS deadline, generic fetch error, redirect URI rules, mark serialization, probe retry, collection limit, import timing) fails a test. Release step simulated with a stub npm (E404 → stage, published → skip, other error → fail). `pnpm smoke` passes over stdio and HTTP; with the port taken it now fails without sending the token. Also fixed: the server printed "listening" on a listen error (Express 5). Version 0.7.3.

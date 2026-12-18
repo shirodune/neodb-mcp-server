@@ -43,11 +43,19 @@ jobs:
         run: |
           name="$(node -p 'require("./package.json").name')"
           version="$(node -p 'require("./package.json").version')"
-          if [ "$(npm view "$name@$version" version 2>/dev/null)" = "$version" ]; then
+          # Stage only when npm says the version does not exist (E404); stop on any other failure.
+          if published="$(npm view "$name@$version" version 2>npm-view.log)"; then
+            if [ "$published" != "$version" ]; then
+              echo "::error::npm view $name@$version returned '$published'"
+              exit 1
+            fi
             echo "$name@$version is already on npm; skipping"
-          else
+          elif grep -q E404 npm-view.log; then
             npm stage publish
             echo "::notice::Approve $name@$version on npmjs.com (Staged Packages) with 2FA within 30 minutes."
+          else
+            cat npm-view.log
+            exit 1
           fi
 
       - name: Wait for the npm release (approve it on npmjs.com)

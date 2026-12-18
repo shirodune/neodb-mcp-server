@@ -64,13 +64,21 @@ export function registerCollectionTools(
     }
     const wanted = ref.toLowerCase();
     const matches: ApiCollection[] = [];
-    for (let page = 1; page <= MAX_TITLE_PAGES; page++) {
+    let complete = false;
+    for (let page = 1; page <= MAX_TITLE_PAGES && !complete; page++) {
       const data = await client.get<ApiPage<ApiCollection>>("/api/me/collection/", {
         query: { page, page_size: 50 },
         signal,
       });
       matches.push(...data.data.filter((c) => c.title.trim().toLowerCase() === wanted));
-      if (page >= data.pages) break;
+      complete = page >= data.pages;
+    }
+    // Unread pages could hold another collection with this title (SPEC §6 M11).
+    if (!complete) {
+      throw new Error(
+        `The user has more than ${MAX_TITLE_PAGES * 50} collections, too many to find "${ref}" by title. ` +
+          "Pass its uuid instead (neodb_list_collections shows them).",
+      );
     }
     if (matches.length === 1 && matches[0]) return matches[0];
     if (matches.length === 0) {

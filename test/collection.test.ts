@@ -196,6 +196,22 @@ describe("neodb_delete_collection", () => {
   });
 });
 
+describe("collection by title", () => {
+  it("asks for the uuid when there are more collections than title lookup reads", async () => {
+    const { fetch, calls } = stubFetch({
+      [LIST]: () => ({ data: [{ ...collection, title: "Other" }], pages: 25, count: 1250 }),
+    });
+    const client = await connect(fetch);
+    const result = await client.callTool({
+      name: "neodb_delete_collection",
+      arguments: { collection: "Best sci-fi" },
+    });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toMatch(/Pass its uuid/);
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+  });
+});
+
 describe("neodb_add_to_collection", () => {
   it("adds an item without a note in one call", async () => {
     const { fetch, calls } = stubFetch({

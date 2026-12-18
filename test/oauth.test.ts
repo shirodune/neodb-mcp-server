@@ -24,7 +24,12 @@ afterEach(() => server?.close());
 
 interface Setup {
   clientDoc?: Record<string, unknown>;
+  /** Replaces the client document response (e.g. a failure). */
+  clientFetch?: () => Promise<Response>;
   addresses?: string[];
+  lookup?: (hostname: string) => Promise<string[]>;
+  clientDocTimeoutMs?: number;
+  publicUrl?: string;
   allowedUsers?: string[];
   meStatus?: number;
   readOnly?: boolean;
@@ -33,7 +38,13 @@ interface Setup {
 
 /** Starts the real HTTP app in OAuth mode on a random port; NeoDB and the client document are stubbed. */
 async function start(setup: Setup = {}) {
-  const neodbCalls: { method: string; path: string; auth: string | null; body: string }[] = [];
+  const neodbCalls: {
+    method: string;
+    path: string;
+    auth: string | null;
+    body: string;
+    redirect?: string;
+  }[] = [];
   const fakeFetch = async (
     input: string | URL | Request,
     init?: RequestInit,
@@ -41,6 +52,7 @@ async function start(setup: Setup = {}) {
     const url = new URL(input instanceof Request ? input.url : String(input));
     const method = init?.method ?? "GET";
     if (url.href === CLIENT_ID) {
+      if (setup.clientFetch) return setup.clientFetch();
       return Response.json(
         setup.clientDoc ?? {
           client_id: CLIENT_ID,
@@ -54,6 +66,7 @@ async function start(setup: Setup = {}) {
       path: url.pathname,
       auth: new Headers(init?.headers).get("authorization"),
       body: init?.body ? String(init.body) : "",
+      redirect: init?.redirect,
     });
     if (method === "POST" && url.pathname === "/oauth/token") {
       return Response.json({
@@ -72,7 +85,7 @@ async function start(setup: Setup = {}) {
 
   // The port is only known after listen, so the public URL is a fixed origin; it only shapes
   // the URLs in metadata, redirects and token audiences.
-  const publicUrl = "http://localhost";
+  const publicUrl = setup.publicUrl ?? "http://localhost";
   const config: OAuthConfig = {
     publicUrl,
     secret: SECRET,
@@ -85,8 +98,9 @@ async function start(setup: Setup = {}) {
     baseUrl: BASE_URL,
     readOnly: setup.readOnly ?? false,
     fetch: fakeFetch,
-    lookup: async () => setup.addresses ?? ["93.184.216.34"],
+    lookup: setup.lookup ?? (async () => setup.addresses ?? ["93.184.216.34"]),
     now: setup.now,
+    clientDocTimeoutMs: setup.clientDocTimeoutMs,
   });
   const app = createHttpApp(
     { host: "127.0.0.1", allowedHosts: [] },
@@ -115,7 +129,7 @@ async function start(setup: Setup = {}) {
       },
       body: new URLSearchParams(form),
     });
-  return { base, get, post, neodbCalls };
+  return { base, get, post, neodbCalls, resource: `${publicUrl}/mcp` };
 }
 
 function authorizeQuery(overrides: Record<string, string> = {}): string {
@@ -140,7 +154,7 @@ function cookieFrom(res: Response): string {
 
 /** Runs the browser part of the flow and returns the client redirect with our code. */
 async function signIn(app: Awaited<ReturnType<typeof start>>, decision = "allow") {
-  const consent = await app.get(`/oauth/authorize?${authorizeQuery()}`);
+  const consent = await app.get(`/oauth/authorize?${authorizeQuery({ resource: app.resource })}`);
   expect(consent.status).toBe(200);
   const html = await consent.text();
   const request = /name="request" value="([^"]+)"/.exec(html)?.[1] ?? "";
@@ -163,7 +177,7 @@ async function redeem(app: Awaited<ReturnType<typeof start>>, code: string, veri
     client_id: CLIENT_ID,
     redirect_uri: REDIRECT,
     code_verifier: verifier,
-    resource: "http://localhost/mcp",
+    resource: app.resource,
   });
   return { status: res.status, body: (await res.json()) as Record<string, unknown> };
 }
@@ -314,7 +328,17 @@ describe("OAuth sign-in", () => {
       code_verifier: VERIFIER,
     });
     expect(wrongClient.status).toBe(400);
+    const wrongRedirect = await app.post("/oauth/token", {
+      grant_type: "authorization_code",
+      code,
+      client_id: CLIENT_ID,
+      redirect_uri: "https://client.test/other",
+      code_verifier: VERIFIER,
+    });
+    expect(((await wrongRedirect.json()) as { error: string }).error).toBe("invalid_grant");
     expect((await redeem(app, "not-a-code")).body.error).toBe("invalid_grant");
+    // The code was not used up by the failed attempts.
+    expect((await redeem(app, code)).status).toBe(200);
   });
 
   it("refreshes tokens, and refuses once NeoDB has revoked access", async () => {
@@ -419,6 +443,65 @@ describe("OAuth client checks", () => {
     }
   });
 
+  it("refuses a code or access token sealed by another deployment with the same secret", async () => {
+    const other = await start({ publicUrl: "http://other.localhost" });
+    const code = (await signIn(other)).searchParams.get("code") ?? "";
+    const { body } = await redeem(other, code);
+    expect(body.access_token).toBeTruthy();
+    const code2 = (await signIn(other)).searchParams.get("code") ?? "";
+    server?.close();
+
+    const app = await start();
+    expect((await redeem(app, code2)).body.error).toBe("invalid_grant");
+    const res = await fetch(`${app.base}/mcp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${body.access_token}` },
+      body: "{}",
+    });
+    expect(res.status).toBe(401);
+  });
+
+  it("never follows redirects on the NeoDB requests that carry the client secret", async () => {
+    const app = await start({ allowedUsers: ["bob"] });
+    await signIn(app);
+    const secretCalls = app.neodbCalls.filter((c) => c.path.startsWith("/oauth/"));
+    expect(secretCalls.map((c) => c.path)).toEqual(["/oauth/token", "/oauth/revoke"]);
+    for (const call of secretCalls) expect(call.redirect).toBe("error");
+  });
+
+  it("limits the client document fetch: size, one deadline incl. DNS, no failure details", async () => {
+    // An endless body: reading it all before checking the size would never finish.
+    const chunk = new TextEncoder().encode("x".repeat(16_384));
+    const big = await start({
+      clientFetch: async () =>
+        new Response(new ReadableStream({ pull: (controller) => controller.enqueue(chunk) })),
+    });
+    const tooBig = await big.get(`/oauth/authorize?${authorizeQuery()}`);
+    expect(tooBig.status).toBe(400);
+    expect(await tooBig.text()).toMatch(/too large/);
+    server?.close();
+
+    const slowDns = await start({
+      lookup: () => new Promise(() => {}),
+      clientDocTimeoutMs: 50,
+    });
+    const timedOut = await slowDns.get(`/oauth/authorize?${authorizeQuery()}`);
+    expect(timedOut.status).toBe(400);
+    expect(await timedOut.text()).toMatch(/did not answer in time/);
+    server?.close();
+
+    const refused = await start({
+      clientFetch: async () => {
+        throw new Error("connect ECONNREFUSED 10.1.2.3:443");
+      },
+    });
+    const failed = await refused.get(`/oauth/authorize?${authorizeQuery()}`);
+    const page = await failed.text();
+    expect(failed.status).toBe(400);
+    expect(page).toMatch(/could not fetch/);
+    expect(page).not.toMatch(/ECONNREFUSED|10\.1\.2\.3/);
+  });
+
   it("signs in a client that prefers private_key_jwt but supports none (ChatGPT, SEP-3149)", async () => {
     const app = await start({
       clientDoc: {
@@ -452,6 +535,11 @@ describe("OAuth client checks", () => {
       "https://app.test/cb",
     ];
     expect(redirectAllowed("http://localhost:53682/callback", registered)).toBe(true);
+    expect(redirectAllowed("http://[::1]:53682/callback", ["http://[::1]/callback"])).toBe(true);
+    // Fragments and user info are never allowed (SPEC §6 M11).
+    expect(redirectAllowed("http://localhost:53682/callback#x", registered)).toBe(false);
+    expect(redirectAllowed("https://app.test/cb#", ["https://app.test/cb#"])).toBe(false);
+    expect(redirectAllowed("http://u:p@localhost:53682/callback", registered)).toBe(false);
     expect(redirectAllowed("http://127.0.0.1:1234/callback", registered)).toBe(true);
     expect(redirectAllowed("http://localhost:53682/other", registered)).toBe(false);
     expect(redirectAllowed("https://app.test/cb", registered)).toBe(true);

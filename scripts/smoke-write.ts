@@ -2,7 +2,7 @@
  * Live WRITE check against a real NeoDB account. Needs the account owner's approval.
  * Uses one item, private visibility, never cross-posts, and at the end deletes everything it made:
  * mark, review, note, collection and the test tags (incl. a "smoke-test" tag left by older runs).
- * Refuses to run if the item is already marked, reviewed or noted.
+ * Refuses to run if the item is already marked, reviewed or noted, or a test tag is in use.
  * Usage: pnpm build && node --env-file=.env scripts/smoke-write.ts
  */
 import { strict as assert } from "node:assert";
@@ -50,6 +50,15 @@ assert.equal(beforeNotes.total, 0, "item already has notes; refusing to touch th
 const TAG = "smoke-test";
 const RENAMED_TAG = "smoke-test-renamed";
 const ADDED_TAG = "smoke-test-added";
+// Cleanup deletes these tags by name: refuse if the user has any of them on an item (SPEC §6 M11).
+// An existing tag with no items is a leftover of an earlier run and may go.
+for (const tag of [TAG, RENAMED_TAG, ADDED_TAG]) {
+  const result = await client.callTool({ name: "neodb_list_tag_items", arguments: { tag } });
+  if (result.isError) continue; // no such tag
+  const text = (result.content as Array<{ text: string }>)[0]?.text ?? "";
+  const { total } = JSON.parse(text) as { total: number };
+  assert.equal(total, 0, `the tag "${tag}" is in use; refusing to touch the user's tags`);
+}
 let created = false;
 let reviewed = false;
 let noteUuid: string | undefined;

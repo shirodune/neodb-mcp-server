@@ -83,8 +83,10 @@ export function registerCatalogTools(
     async ({ ref }, ctx) => {
       const url = toFetchUrl(client.baseUrl, ref);
       const signal = ctx.mcpReq.signal;
-      // Fetch at 0, interval, 2×interval, … up to budget (default: 0, 15, 30, 45 s).
+      // Fetch at 0, interval, 2×interval, … up to budget (default: 0, 15, 30, 45 s), counted from
+      // the first request so slow requests do not stretch the total (SPEC §6 M11).
       const retries = Math.floor(importWait.budgetMs / importWait.intervalMs);
+      const start = Date.now();
       for (let attempt = 0; ; attempt++) {
         const { status, data } = await fetchItem(client, url, signal);
         if (status !== 202) return jsonResult(itemDetail(client.baseUrl, data as ApiItem));
@@ -97,7 +99,8 @@ export function registerCatalogTools(
               "retry_after_seconds. If it is still pending after ~2 minutes, the link is probably not importable.",
           });
         }
-        await sleep(importWait.intervalMs, undefined, { signal });
+        const next = start + (attempt + 1) * importWait.intervalMs;
+        await sleep(Math.max(0, next - Date.now()), undefined, { signal });
       }
     },
   );

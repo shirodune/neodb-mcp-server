@@ -88,12 +88,12 @@ export class NeoDBClient {
       if (options.signal?.aborted) throw error;
       throw new NeoDBError(
         0,
-        `Could not reach NeoDB at ${this.baseUrl}: ${(error as Error).message}. Check NEODB_URL and the network.`,
+        `Could not reach NeoDB at ${this.baseUrl}: ${this.#redact((error as Error).message)}. Check NEODB_URL and the network.`,
       );
     }
 
     if (!response.ok) {
-      throw new NeoDBError(response.status, await this.#errorMessage(response));
+      throw new NeoDBError(response.status, this.#redact(await this.#errorMessage(response)));
     }
     const text = response.status === 204 ? "" : await response.text();
     if (!text) return { status: response.status, data: undefined as T };
@@ -105,6 +105,11 @@ export class NeoDBClient {
         `NeoDB returned a non-JSON response (HTTP ${response.status}). Check that NEODB_URL points to a NeoDB instance.`,
       );
     }
+  }
+
+  /** Replaces the token in text that may echo request headers (SPEC §6 M11). */
+  #redact(text: string): string {
+    return this.#token ? text.split(this.#token).join("***") : text;
   }
 
   async #errorMessage(response: Response): Promise<string> {
