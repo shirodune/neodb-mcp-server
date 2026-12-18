@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.30** (2026-12-18) — M7: releasing v0.6.0 through CI (§6 M7).
+> Status: **v1.31** (2026-12-18) — v0.6.0 released to npm and the MCP Registry (M7 done). Next: see the §6 backlog.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -290,7 +290,7 @@ Release steps (each with the maintainer's approval):
 1. ✅ Packed tarball checked: only `dist`, `package.json`, `README.md`, `LICENSE`; installed in an empty folder it starts and passes `pnpm smoke` over stdio and HTTP.
 2. ✅ First publish by the maintainer (2026-12-18), from commit 23290a6 with version still `0.5.0`: npm `0.5.0` = the v0.5.0 code plus the M7 package metadata (`engines` ≥ 24). npm answered 202 ("being processed"), first showed a public placeholder `0.0.0-stage` ("Temporary package placeholder for staged publishing"), and `0.5.0` went live about 1.5 min later as `latest`; `npx -y @shirodune/neodb-mcp-server` runs.
 3. ✅ Trusted publisher on npmjs.com (owner `shirodune`, repo `neodb-mcp-server`, workflow `release.yml`, no environment, stage only), added by the maintainer 2026-12-18, right before step 4 because of the 2-day expiry.
-4. Version `0.6.0` in `package.json` and `server.json`; push; CI green; GitHub Release `v0.6.0` → the workflow stages `0.6.0` on npm, the maintainer approves it, then it publishes to the MCP Registry. This is the first CI release, so it tests the whole workflow.
+4. ✅ Version `0.6.0`; CI green on Node 24 and 26; GitHub Release `v0.6.0` → the workflow staged `0.6.0` via OIDC ("staged by: GitHub Actions (trusted automation)"), the maintainer approved it with 2FA, and every step passed, incl. the MCP Registry publish. npm `0.6.0` is `latest` with SLSA provenance; the registry lists `io.github.shirodune/neodb-mcp-server` 0.6.0 as active; `pnpm smoke` passes against the npm-installed package.
 5. Afterwards: package setting "Require two-factor authentication and disallow tokens".
 
 Decisions:
@@ -381,7 +381,7 @@ neodb-mcp-server/
 5. M4 — Notes, tags, collections (§6) + tests; live write check on private test data (with the maintainer's approval); tag `v0.3.0`. ✅ 2026-12-17
 6. M5 — Batch mark lookup (§6) + tests; live read check; tag `v0.4.0`. ✅ 2026-12-18
 7. M6 — Agent-facing fixes (§6) + tests; live read and write checks; model acceptance (§10) incl. adding a tag to a tagged mark; tag `v0.5.0`. ✅ 2026-12-18
-8. M7 — npm package + MCP Registry (§6); release workflow; tag `v0.6.0`.
+8. M7 — npm package + MCP Registry (§6); release workflow; tag `v0.6.0`. ✅ 2026-12-18
 9. Later — see the §6 backlog.
 
 ## 12. Open questions
@@ -426,3 +426,4 @@ neodb-mcp-server/
 - 2026-12-18 — v1.28 M7 implemented: package metadata, `server.json` (valid against the 2025-12-11 schema), version-match test (117 unit tests), `release.yml` (mcp-publisher v1.8.36, `--skip-existing`), README `npx` quick start, Node ≥ 24. Packed tarball (LICENSE, README, package.json, dist) installed in an empty folder: the bin starts via its shebang and `pnpm smoke` passes over stdio and HTTP.
 - 2026-12-18 — v1.29 First npm publish done by the maintainer as `0.5.0` (npm showed a `0.0.0-stage` placeholder first). Plan changed: the trusted publisher is added now and v0.6.0 is the first CI release.
 - 2026-12-18 — v1.30 Trusted publisher added; version 0.6.0.
+- 2026-12-18 — v1.31 v0.6.0 released through CI (staged on npm, approved by the maintainer, listed in the MCP Registry). M7 done.
