@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.50** (2026-12-18) — v0.7.3 released. M12 (simpler OAuth setup) implemented; live check and release pending.
+> Status: **v1.51** (2026-12-18) — v0.8.0 released (M12, simpler OAuth setup). Next: see the §6 backlog.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -602,7 +602,7 @@ neodb-mcp-server/
 10. M9 — server instructions (§6) + tests; model acceptance; tag `v0.7.1`. ✅ 2026-12-18
 11. M10 — ChatGPT sign-in fix (§6) + tests; tag `v0.7.2`. ✅ 2026-12-18
 12. M11 — fixes from the outside code review (§6); tag `v0.7.3`. ✅ 2026-12-18
-13. M12 — simpler OAuth setup (§6); tag `v0.8.0`.
+13. M12 — simpler OAuth setup (§6); tag `v0.8.0`. ✅ 2026-12-18
 14. Later — see the §6 backlog.
 
 ## 12. Open questions
@@ -667,3 +667,4 @@ neodb-mcp-server/
 - 2026-12-18 — v1.48 ChatGPT sign-in verified live on v0.7.3 (M10): `resource` is the canonical `/mcp` URL. Temporary tunnel removed.
 - 2026-12-18 — v1.49 M12 from research on similar servers: auto-generated secret and auto-registered NeoDB app in a state file, `MCP_AUTH=oauth` implies HTTP, allowlist required. D31–D33 decided by the maintainer as proposed.
 - 2026-12-18 — v1.50 M12 implemented (`src/oauth-state.ts`; 152 unit tests). Mutation check: file mode, app reuse, no redirects, required allowlist and oauth-implies-http are each caught. Built server: a missing allowlist and an unreachable instance stop it with actionable messages and nothing written. The log names the state file only after saving it. README OAuth section rewritten: 3 variables, ChatGPT, systemd.
+- 2026-12-18 — v1.51 M12 verified live: started with only `MCP_AUTH`, `PUBLIC_URL`, `OAUTH_ALLOWED_USERS` (read-only, temporary tunnel), the server generated its secret and registered an app on neodb.social (state file mode 600 in a 700 directory). The maintainer signed in through both consent pages, and a read request answered correctly from the empty account. Tunnel, DNS record and state file removed. Version 0.8.0.
