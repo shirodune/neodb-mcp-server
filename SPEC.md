@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.39** (2026-12-18) — v0.7.0 released (M8 done). M9 (server instructions) implemented; release pending.
+> Status: **v1.40** (2026-12-18) — v0.7.0 released (M8 done). M9 (server instructions) done; releasing v0.7.1.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -481,7 +481,7 @@ neodb-mcp-server/
 7. M6 — Agent-facing fixes (§6) + tests; live read and write checks; model acceptance (§10) incl. adding a tag to a tagged mark; tag `v0.5.0`. ✅ 2026-12-18
 8. M7 — npm package + MCP Registry (§6); release workflow; tag `v0.6.0`. ✅ 2026-12-18
 9. M8 — remote sign-in with OAuth (R2, §6) + tests; live sign-in from a real client with the maintainer; tag `v0.7.0`. ✅ 2026-12-18
-10. M9 — server instructions (§6) + tests; model acceptance; tag `v0.7.1`.
+10. M9 — server instructions (§6) + tests; model acceptance; tag `v0.7.1`. ✅ 2026-12-18
 11. Later — see the §6 backlog.
 
 ## 12. Open questions
@@ -535,3 +535,4 @@ neodb-mcp-server/
 - 2026-12-18 — v1.37 v0.7.0 released through CI (staged, approved by the maintainer; npm `latest` with provenance; MCP Registry 0.7.0 active and latest); `pnpm smoke` passes against the npm-installed package. M8 done.
 - 2026-12-18 — v1.38 Researched resources/prompts (spec 2026-07-28, client docs, vendor servers). D29: no resources; prompts/skills only for a recurring workflow. M9 drafted: richer server `instructions`.
 - 2026-12-18 — v1.39 M9 implemented (`serverInstructions`, 2 snapshots, 138 unit tests). Model acceptance (claude-opus-5-5, 26 tools on neodb.social, empty account, read-only), all correct: "What am I currently reading?" → one `neodb_list_shelf` call (two before); "What games did I finish this year?" → checked the game shelves, said none are recorded and that new marks would be public by default; "Have I watched Arrival?" → catalog search, then one `neodb_get_marks` over 6 candidates; "Have I read Dune?" → `neodb_get_mark` (other editions) and `neodb_get_marks`, answered not logged and asked which edition before marking. About $0.58 for the four runs.
+- 2026-12-18 — v1.40 Version 0.7.1 (M9).
