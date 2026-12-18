@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.43** (2026-12-18) — v0.7.1 released (M9 done). Next: see the §6 backlog.
+> Status: **v1.45** (2026-12-18) — v0.7.2 released (M10, ChatGPT sign-in fix). Next: see the §6 backlog.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -394,6 +394,21 @@ Decisions:
 
 - D29 [DECIDED] Resources are not planned: every read is already a tool, which all clients reach. Prompts (or skills) are considered only when a recurring user-started workflow shows up in real use, e.g. a yearly review (maintainer, 2026-12-18).
 
+### M10 (v0.7.2) — ChatGPT sign-in fix
+
+Facts (2026-12-18; OpenAI plugin docs "Authentication" and "Add custom MCP server", and ChatGPT's CIMD document `https://chatgpt.com/oauth/client.json`):
+
+- ChatGPT connects only to remote servers. Its auth options are OAuth, none, or both; there is no fixed bearer token, so it needs `MCP_AUTH=oauth`.
+- Its CIMD document has `token_endpoint_auth_methods_supported: ["none", "private_key_jwt"]` and the legacy singular `token_endpoint_auth_method: "private_key_jwt"`. OpenAI follows MCP SEP-3149 (still open), where the singular field is only a preference: "Authorization servers that read the plural CIMD field should accept any method in the intersection ... They must reject methods outside the intersection." ChatGPT then uses `none`, the only method we advertise.
+- M8 checked only the singular field, so it refused ChatGPT.
+- With `iss` in the response, ChatGPT uses the stable redirect URI `https://chatgpt.com/connector_platform_oauth_redirect`, which its CIMD document lists.
+
+Change: a CIMD client is accepted when `none` is in its `token_endpoint_auth_methods_supported`, or, without that array, when `token_endpoint_auth_method` is `none` or absent. All other cases are still refused, and the token endpoint still takes no client authentication.
+
+Tests: a full sign-in with ChatGPT's document shape (`private_key_jwt` preferred, `none` supported); an array without `none` is refused, even when the singular field says `none`.
+
+Not verified live: whether ChatGPT's `resource` matches our `${PUBLIC_URL}/mcp`. If it does not, sign-in fails with `invalid_target`; check this on the first real ChatGPT sign-in.
+
 ### Backlog (not scheduled)
 
 - MCPB bundle (Claude Desktop only; no directory listing, D30). Prompts/skills on demand (D29).
@@ -491,7 +506,8 @@ neodb-mcp-server/
 8. M7 — npm package + MCP Registry (§6); release workflow; tag `v0.6.0`. ✅ 2026-12-18
 9. M8 — remote sign-in with OAuth (R2, §6) + tests; live sign-in from a real client with the maintainer; tag `v0.7.0`. ✅ 2026-12-18
 10. M9 — server instructions (§6) + tests; model acceptance; tag `v0.7.1`. ✅ 2026-12-18
-11. Later — see the §6 backlog.
+11. M10 — ChatGPT sign-in fix (§6) + tests; tag `v0.7.2`. ✅ 2026-12-18
+12. Later — see the §6 backlog.
 
 ## 12. Open questions
 
@@ -548,3 +564,5 @@ neodb-mcp-server/
 - 2026-12-18 — v1.41 v0.7.1 released through CI (staged, approved; npm `latest` with provenance; MCP Registry 0.7.1 latest); `pnpm smoke` passes against the npm-installed package. M9 done.
 - 2026-12-18 — v1.42 Docker image researched and drafted as M10, then shelved by the maintainer; the findings stay as backlog notes.
 - 2026-12-18 — v1.43 D30: no directory listings (Claude, ChatGPT); self-deployment only.
+- 2026-12-18 — v1.44 M10: accept CIMD clients whose `token_endpoint_auth_methods_supported` includes `none` (ChatGPT, MCP SEP-3149); the singular field is only a preference.
+- 2026-12-18 — v1.45 M10 implemented (139 unit tests; reverting the fix fails 2). The built server shows the consent page for ChatGPT's real CIMD document. Version 0.7.2.

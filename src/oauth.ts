@@ -532,10 +532,16 @@ async function loadClient(
   ) {
     throw new Error("the document has no redirect_uris.");
   }
+  // MCP SEP-3149 (used by ChatGPT): the plural field lists every method the client can use and the
+  // singular one is only a preference, so accept any client that can use "none".
+  const methods = doc.token_endpoint_auth_methods_supported;
   const method = doc.token_endpoint_auth_method;
-  if (method !== undefined && method !== "none") {
+  const usesNone = Array.isArray(methods)
+    ? methods.includes("none")
+    : method === undefined || method === "none";
+  if (!usesNone) {
     throw new Error(
-      `token_endpoint_auth_method "${String(method)}" is not supported (only "none").`,
+      `the client cannot use token endpoint auth method "none" (got ${JSON.stringify(methods ?? method)}).`,
     );
   }
   const name =

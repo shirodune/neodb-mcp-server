@@ -398,6 +398,17 @@ describe("OAuth client checks", () => {
         },
         {},
       ],
+      [
+        {
+          clientDoc: {
+            client_id: CLIENT_ID,
+            redirect_uris: [REDIRECT],
+            token_endpoint_auth_method: "none",
+            token_endpoint_auth_methods_supported: ["private_key_jwt"],
+          },
+        },
+        {},
+      ],
     ];
     for (const [setup, query] of cases) {
       const app = await start(setup);
@@ -406,6 +417,19 @@ describe("OAuth client checks", () => {
       expect(res.headers.get("location")).toBeNull();
       server?.close();
     }
+  });
+
+  it("signs in a client that prefers private_key_jwt but supports none (ChatGPT, SEP-3149)", async () => {
+    const app = await start({
+      clientDoc: {
+        client_id: CLIENT_ID,
+        client_name: "ChatGPT",
+        redirect_uris: [REDIRECT],
+        token_endpoint_auth_method: "private_key_jwt",
+        token_endpoint_auth_methods_supported: ["none", "private_key_jwt"],
+      },
+    });
+    expect((await signIn(app)).searchParams.get("code")).toBeTruthy();
   });
 
   it("redirects request errors back to a verified client", async () => {
