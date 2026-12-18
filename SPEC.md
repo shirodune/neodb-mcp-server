@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.23** (2026-12-18) — v0.4.0 released (M5 done). M6 (agent-facing fixes) implemented; live write check and model acceptance pending.
+> Status: **v1.24** (2026-12-18) — v0.5.0 released (M6 done). Next: see the §6 backlog.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -352,7 +352,7 @@ neodb-mcp-server/
 4. M3 — Progress, reviews, mark history, library search (§6) + tests; live read checks; live write check of progress and reviews on a private mark (with the maintainer's approval); tag `v0.2.0`. ✅ 2026-12-17
 5. M4 — Notes, tags, collections (§6) + tests; live write check on private test data (with the maintainer's approval); tag `v0.3.0`. ✅ 2026-12-17
 6. M5 — Batch mark lookup (§6) + tests; live read check; tag `v0.4.0`. ✅ 2026-12-18
-7. M6 — Agent-facing fixes (§6) + tests; live read and write checks; model acceptance (§10) incl. adding a tag to a tagged mark; tag `v0.5.0`.
+7. M6 — Agent-facing fixes (§6) + tests; live read and write checks; model acceptance (§10) incl. adding a tag to a tagged mark; tag `v0.5.0`. ✅ 2026-12-18
 8. Later — see the §6 backlog.
 
 ## 12. Open questions
@@ -390,3 +390,4 @@ neodb-mcp-server/
 - 2026-12-18 — v1.21 §10: model acceptance in headless Claude Code made explicit (it was never run for M2); Inspector optional. Acceptance run on v0.4.0 (claude-opus-5-5, only this server's 27 tools) passed: the 3 read requests answered correctly on the empty account (one used `neodb_get_marks`, library search fell back on its 503 hint); "finished Dune, 8/10, comment" → book, rating 8, comment, private; Douban link → imported Shawshank on the wishlist, private; no cross-posting. Both test marks deleted.
 - 2026-12-18 — v1.22 M6 specified from an agent-usage review: add/remove tags, edition-aware mark lookup, `neodb_rating`, hide unavailable library search, progress in the progress-shelf list, collections by title, batch-lookup pointers (D23).
 - 2026-12-18 — v1.23 M6 implemented; 115 unit tests; live read checks pass over stdio and HTTP (neodb.social: library search left out, 26 tools listed). In HTTP mode the first request waits for the probe, so a session never sees the tool appear and vanish.
+- 2026-12-18 — v1.24 Live write check passed (adds: add/remove tags, collection by title, progress in the progress-shelf list). Model acceptance on M6 (claude-opus-5-5, 26 tools on neodb.social) passed: §1 reads correct; "Add this Douban link to my wishlist" correct; "I just finished Dune…" now asks which Dune (book, 2021/1984 film, TV) instead of guessing, and with "the book" marks an edition 8/10 private after checking the other editions. New cases on private test data: "Tag Arrival as favourite" used `add_tags` and kept `scifi`; "Have I read Dune?" found the mark on another edition in one `neodb_get_mark` call; "Add Arrival to my Sci-fi favourites" listed collections and added it (by uuid); "Where am I in what I'm reading/watching?" answered page 120 and episode 3 from one `neodb_list_shelf` call. All test data removed (incl. the tags). v0.5.0 released (M6 done).
