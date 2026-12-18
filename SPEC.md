@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.21** (2026-12-18) — v0.4.0 released (M5 done); model acceptance (§10) passed. Next: see the §6 backlog.
+> Status: **v1.23** (2026-12-18) — v0.4.0 released (M5 done). M6 (agent-facing fixes) implemented; live write check and model acceptance pending.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -245,6 +245,31 @@ Decisions:
 
 - D22 [DECIDED] The server is about the user's own records. Discovery (recommendations, similar items, trending, people/credits) is not planned.
 
+### M6 (v0.5.0) — agent-facing fixes from the usage review
+
+A review from an AI agent's point of view (2026-12-18: all tool schemas and real outputs read, the v0.4.0 model acceptance traces replayed) found ways an agent can give wrong answers, lose data or waste calls. Facts (probed read-only on neodb.social, 2026-12-18):
+
+- Books have many editions, and a mark sits on one edition: *Dune* has 26 sibling editions. `GET /api/book/{uuid}/sibling/?page_size=50` → `{data: [item], pages, count}` (other editions of the same work; empty if the edition is not linked to a work). For a non-book uuid it redirects (302) to the item itself.
+- TV: search returns seasons, each its own item (`Breaking Bad Season 1` … `5`); marks sit on seasons.
+- Catalog search omits `year` for movies and TV seasons (item details have it).
+- `/api/me/collection/` has no title filter (only `page`, `page_size`).
+
+Changes (no new tools; 27 in total):
+
+1. **Tags without data loss.** `neodb_mark_item` gets `add_tags` and `remove_tags` (applied to the current tags, case-sensitive, duplicates dropped). `tags` still replaces all; passing `tags` together with `add_tags`/`remove_tags` is an error.
+2. **Editions and seasons.** When `neodb_get_mark` finds no mark on a book edition, it checks the other editions of the work (sibling list up to 100, then batch mark lookup) and returns the marks found as `marked_editions`. Descriptions of `neodb_search_catalog`, `neodb_get_mark` and `neodb_get_marks` say that the user's mark is on one edition/season: for "Have I read/watched X?" check all candidates with `neodb_get_marks`, and a book with `neodb_get_mark` (other editions included).
+3. **No rating mix-up.** Compact items name the community score `neodb_rating` / `neodb_rating_count`; `rating` is only ever the user's own.
+4. **Unavailable library search is hidden.** The server probes library search (`GET /api/me/search?q=neodb&scope=library`); on 503 it leaves `neodb_search_library` out of the tool list. The result is cached per instance for 1 h. Probed before serving (stdio: at start; HTTP: before the first request, then once an hour), with a 5 s timeout; on a timeout or another error the tool stays. A 503 during a call also marks it unavailable.
+5. **Progress on the progress shelf.** `neodb_list_shelf` with `shelf: progress` adds each mark's `progress` (fetched per mark, at most 5 at a time; a failed fetch leaves it out).
+6. **Collections by title.** The collection tools take `collection`: a uuid or the exact title (case-insensitive; an error lists the uuids if several match, or says none does). `neodb_save_collection` uses `collection` to pick the one to edit and `title` for its (new) title.
+7. **Point to batch lookup.** `neodb_list_tag_items` and `neodb_search_library` point to `neodb_get_marks` instead of `neodb_get_mark`.
+
+Breaking for clients that parse output or pass arguments: item `rating`/`rating_count` renamed (3), `collection_uuid` argument renamed to `collection` (6). Acceptable before 1.0.
+
+Decisions:
+
+- D23 [DECIDED] Do all seven (maintainer, 2026-12-18). Not in scope: checking that a progress type fits the item's category.
+
 ### Backlog (not scheduled)
 
 - R2 (MCP OAuth), npm + MCP Registry publishing (D11, D16), MCPB bundle, Docker/GHCR, MCP resources/prompts.
@@ -327,7 +352,8 @@ neodb-mcp-server/
 4. M3 — Progress, reviews, mark history, library search (§6) + tests; live read checks; live write check of progress and reviews on a private mark (with the maintainer's approval); tag `v0.2.0`. ✅ 2026-12-17
 5. M4 — Notes, tags, collections (§6) + tests; live write check on private test data (with the maintainer's approval); tag `v0.3.0`. ✅ 2026-12-17
 6. M5 — Batch mark lookup (§6) + tests; live read check; tag `v0.4.0`. ✅ 2026-12-18
-7. Later — see the §6 backlog.
+7. M6 — Agent-facing fixes (§6) + tests; live read and write checks; model acceptance (§10) incl. adding a tag to a tagged mark; tag `v0.5.0`.
+8. Later — see the §6 backlog.
 
 ## 12. Open questions
 
@@ -362,3 +388,5 @@ neodb-mcp-server/
 - 2026-12-18 — v1.19 M5 implemented: `neodb_get_marks` (27 tools), duplicate uuids collapsed, 107 unit tests; live read checks pass (stdio and HTTP); the write check now also looks the test mark up in a batch.
 - 2026-12-18 — v1.20 Live write check passed (batch lookup found the private test mark; account clean afterwards). v0.4.0 released (M5 done).
 - 2026-12-18 — v1.21 §10: model acceptance in headless Claude Code made explicit (it was never run for M2); Inspector optional. Acceptance run on v0.4.0 (claude-opus-5-5, only this server's 27 tools) passed: the 3 read requests answered correctly on the empty account (one used `neodb_get_marks`, library search fell back on its 503 hint); "finished Dune, 8/10, comment" → book, rating 8, comment, private; Douban link → imported Shawshank on the wishlist, private; no cross-posting. Both test marks deleted.
+- 2026-12-18 — v1.22 M6 specified from an agent-usage review: add/remove tags, edition-aware mark lookup, `neodb_rating`, hide unavailable library search, progress in the progress-shelf list, collections by title, batch-lookup pointers (D23).
+- 2026-12-18 — v1.23 M6 implemented; 115 unit tests; live read checks pass over stdio and HTTP (neodb.social: library search left out, 26 tools listed). In HTTP mode the first request waits for the probe, so a session never sees the tool appear and vanish.

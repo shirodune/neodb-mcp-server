@@ -173,8 +173,9 @@ export function compactItem(baseUrl: string, item: ApiItem) {
     original_title: item.orig_title && item.orig_title !== title ? item.orig_title : undefined,
     year: itemYear(item),
     creators,
-    rating: item.rating ?? undefined,
-    rating_count: item.rating_count ?? undefined,
+    // Community score, named apart from the user's own `rating` on marks.
+    neodb_rating: item.rating ?? undefined,
+    neodb_rating_count: item.rating_count ?? undefined,
     url: item.id ?? absoluteUrl(baseUrl, item.url),
   });
 }

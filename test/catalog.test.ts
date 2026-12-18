@@ -29,8 +29,8 @@ describe("neodb_search_catalog", () => {
       original_title: "Dune",
       year: 2017,
       creators: ["[美] 弗兰克·赫伯特"],
-      rating: 7.5,
-      rating_count: 165,
+      neodb_rating: 7.5,
+      neodb_rating_count: 165,
       url: "https://neodb.social/book/4DNZzw57hgloDCLMjrROH9",
     });
   });

@@ -38,6 +38,8 @@ export function registerCatalogTools(
       description:
         "Search books, movies, TV, music, games, podcasts and performances in the NeoDB catalog by text. " +
         "Returns compact items with uuid, which the other neodb_* tools take. " +
+        "Books have one item per edition and TV shows one per season; a mark is on one of them. " +
+        "Movies may lack a year here (neodb_get_item has it). " +
         "Only finds items already known to this NeoDB instance: if nothing matches, ask for (or use) a link " +
         "from Douban, IMDb, TMDB, Goodreads, Steam, Spotify, Bangumi etc. and call neodb_get_item with it.",
       inputSchema: z.strictObject({

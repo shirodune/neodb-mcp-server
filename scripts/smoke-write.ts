@@ -49,6 +49,7 @@ assert.equal(beforeNotes.total, 0, "item already has notes; refusing to touch th
 
 const TAG = "smoke-test";
 const RENAMED_TAG = "smoke-test-renamed";
+const ADDED_TAG = "smoke-test-added";
 let created = false;
 let reviewed = false;
 let noteUuid: string | undefined;
@@ -110,6 +111,12 @@ try {
   assert.equal(m.shelf, "progress");
   assert.deepEqual(m.progress, { type: "timestamp", value: "1:02:00" });
   step("moved to progress with progress 1:02:00");
+  const reading = await call("neodb_list_shelf", { shelf: "progress", category: "movie" });
+  assert.deepEqual(
+    reading.items.find((r: { item: { uuid: string } }) => r.item.uuid === uuid)?.progress,
+    { type: "timestamp", value: "1:02:00" },
+  );
+  step("progress shelf list shows the progress");
 
   // 6. progress only: the rest of the mark is kept
   m = await call("neodb_mark_item", {
@@ -181,6 +188,12 @@ try {
   // 10. tags: tag the mark, list by tag, rename and make private, delete
   m = await call("neodb_mark_item", { item_uuid: uuid, tags: [TAG] });
   assert.deepEqual(m.tags, [TAG]);
+  m = await call("neodb_mark_item", { item_uuid: uuid, add_tags: [ADDED_TAG] });
+  assert.deepEqual(m.tags, [TAG, ADDED_TAG]);
+  m = await call("neodb_mark_item", { item_uuid: uuid, remove_tags: [ADDED_TAG] });
+  assert.deepEqual(m.tags, [TAG]);
+  await call("neodb_delete_tag", { tag: ADDED_TAG }); // removing it from items leaves it behind
+  step("add_tags kept the existing tag; remove_tags removed only its own");
   const tagged = await call("neodb_list_tag_items", { tag: TAG });
   assert.ok(
     tagged.items.some((i: { uuid: string }) => i.uuid === uuid),
@@ -205,31 +218,31 @@ try {
   collectionUuid = c.collection_uuid;
   assert.equal(c.visibility, "private");
   await call("neodb_add_to_collection", {
-    collection_uuid: collectionUuid,
+    collection: "SMOKE collection", // by title, case-insensitive
     item_uuid: uuid,
     note: "first",
   });
   await call("neodb_add_to_collection", {
-    collection_uuid: collectionUuid,
+    collection: collectionUuid,
     item_uuid: uuid,
     note: "second",
   });
-  let full2 = await call("neodb_get_collection", { collection_uuid: collectionUuid });
+  let full2 = await call("neodb_get_collection", { collection: collectionUuid });
   assert.equal(full2.total, 1);
   assert.equal(full2.items[0].note, "second");
   step("collection created; re-adding the item updated its note");
   c = await call("neodb_save_collection", {
-    collection_uuid: collectionUuid,
+    collection: collectionUuid,
     title: "smoke collection 2",
   });
   assert.deepEqual([c.title, c.visibility], ["smoke collection 2", "private"]);
-  await call("neodb_remove_from_collection", { collection_uuid: collectionUuid, item_uuid: uuid });
-  full2 = await call("neodb_get_collection", { collection_uuid: collectionUuid });
+  await call("neodb_remove_from_collection", { collection: collectionUuid, item_uuid: uuid });
+  full2 = await call("neodb_get_collection", { collection: collectionUuid });
   assert.equal(full2.total, 0);
   step("title-only edit kept visibility; item removed");
 } finally {
   if (collectionUuid) {
-    await call("neodb_delete_collection", { collection_uuid: collectionUuid });
+    await call("neodb_delete_collection", { collection: collectionUuid });
     step("deleted the collection");
   }
   if (noteUuid) {
@@ -238,7 +251,7 @@ try {
   }
   const { items: leftTags } = await call("neodb_list_tags", { page_size: 50 });
   for (const t of leftTags as Array<{ title: string }>) {
-    if (t.title === TAG || t.title === RENAMED_TAG) {
+    if ([TAG, RENAMED_TAG, ADDED_TAG].includes(t.title)) {
       await call("neodb_delete_tag", { tag: t.title });
       step(`deleted leftover tag ${t.title}`);
     }

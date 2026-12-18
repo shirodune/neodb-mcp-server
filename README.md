@@ -24,12 +24,12 @@ Unofficial project. Not affiliated with NeoDB.
 |------|--------------|:------:|
 | `neodb_search_catalog` | Search the catalog by title, optionally by category | |
 | `neodb_get_item` | Item details from a NeoDB uuid or URL, or a link from Douban, IMDb, TMDB, Goodreads, Steam, Spotify, Bangumi… (imported if new) | |
-| `neodb_list_shelf` | List your wishlist / in progress / complete / dropped | |
-| `neodb_search_library` | Search your own marked and reviewed items, with filters like `tag:` or `rating:8..10` | |
-| `neodb_get_mark` | Your shelf, rating, comment, tags and progress for one item | |
+| `neodb_list_shelf` | List your wishlist / in progress (with progress) / complete / dropped | |
+| `neodb_search_library` | Search your own marked and reviewed items, with filters like `tag:` or `rating:8..10` (left out where the instance has library search off, e.g. neodb.social) | |
+| `neodb_get_mark` | Your shelf, rating, comment, tags and progress for one item; for a book, also your marks on its other editions | |
 | `neodb_get_marks` | The same for up to 20 items at once, e.g. "which of these have I seen?" (without progress) | |
 | `neodb_get_mark_history` | When you shelved, rated, commented on or updated progress for an item | |
-| `neodb_mark_item` | Shelve, rate, comment, tag, record progress (page, episode, %…). Only the fields you mention change | ✓ |
+| `neodb_mark_item` | Shelve, rate, comment, add or remove tags, record progress (page, episode, %…). Only the fields you mention change | ✓ |
 | `neodb_delete_mark` | Remove a mark | ✓ |
 | `neodb_list_reviews` | List your reviews | |
 | `neodb_get_review` | Read your review of an item | |
@@ -42,7 +42,7 @@ Unofficial project. Not affiliated with NeoDB.
 | `neodb_list_tag_items` | Items with one of your tags | |
 | `neodb_update_tag` | Rename a tag or make it public/private | ✓ |
 | `neodb_delete_tag` | Remove a tag from all your items | ✓ |
-| `neodb_list_collections` | Your collections | |
+| `neodb_list_collections` | Your collections (the other collection tools take a title or uuid) | |
 | `neodb_get_collection` | A collection with its items and notes | |
 | `neodb_save_collection` | Create or edit a collection | ✓ |
 | `neodb_delete_collection` | Delete a collection | ✓ |

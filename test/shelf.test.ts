@@ -1,8 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { NeoDBClient } from "../src/client.ts";
+import {
+  librarySearchUnavailable,
+  probeLibrarySearch,
+  resetLibrarySearchStatus,
+} from "../src/tools/shelf.ts";
 import book from "./fixtures/item_book.json" with { type: "json" };
 import movie from "./fixtures/item_movie.json" with { type: "json" };
 import preference from "./fixtures/preference.json" with { type: "json" };
-import { connect, type RecordedCall, resultJson, stubFetch } from "./helpers.ts";
+import { BASE_URL, connect, type RecordedCall, resultJson, stubFetch, TOKEN } from "./helpers.ts";
 
 const UUID = "2rFzXaThldylZrWVMG0TcS";
 const MARK_PATH = `/api/me/shelf/item/${UUID}`;
@@ -81,6 +87,30 @@ describe("neodb_list_shelf", () => {
   });
 });
 
+describe("neodb_list_shelf on the progress shelf", () => {
+  it("adds each mark's progress", async () => {
+    const OTHER = "1BSfUFGKdsy7am9QfiB9AB";
+    const reading = { ...existingMark, shelf_type: "progress" };
+    const { fetch } = stubFetch({
+      "GET /api/me/shelf/progress": () => ({
+        data: [reading, { ...reading, item: { ...book, uuid: OTHER } }],
+        pages: 1,
+        count: 2,
+      }),
+      [`GET ${MARK_PATH}/progress`]: () => ({ type: "page", value: "120" }),
+      [`GET /api/me/shelf/item/${OTHER}/progress`]: () => ({ type: null, value: null }),
+    });
+    const client = await connect(fetch);
+    const result = await client.callTool({
+      name: "neodb_list_shelf",
+      arguments: { shelf: "progress" },
+    });
+    const { items } = resultJson(result) as { items: Array<Record<string, unknown>> };
+    expect(items[0]).toMatchObject({ progress: { type: "page", value: "120" } });
+    expect(items[1]).not.toHaveProperty("progress");
+  });
+});
+
 describe("neodb_get_mark", () => {
   it("returns marked: false for unmarked items", async () => {
     const client = await connect(markStore(undefined).fetch);
@@ -99,6 +129,42 @@ describe("neodb_get_mark", () => {
       arguments: { item_uuid: UUID },
     });
     expect(resultJson(result)).toMatchObject({ marked: true, shelf: "complete", rating: 8 });
+  });
+
+  it("finds the user's mark on another edition of a book", async () => {
+    const EDITION = "1BSfUFGKdsy7am9QfiB9AB";
+    const { fetch, calls } = stubFetch({
+      [`GET /api/book/${UUID}/sibling/`]: () => ({
+        data: [{ ...book, uuid: EDITION }],
+        pages: 1,
+        count: 1,
+      }),
+      [`GET /api/me/shelf/items/${EDITION}`]: () => [
+        { ...existingMark, item: { ...book, uuid: EDITION } },
+      ],
+    });
+    const client = await connect(fetch);
+    const result = await client.callTool({
+      name: "neodb_get_mark",
+      arguments: { item_uuid: UUID },
+    });
+    expect(resultJson(result)).toMatchObject({
+      item_uuid: UUID,
+      marked: false,
+      marked_editions: [{ item: { uuid: EDITION }, shelf: "complete", rating: 8 }],
+    });
+    expect(calls.map((c) => c.url.pathname)).toContain(`/api/book/${UUID}/sibling/`);
+  });
+
+  it("ignores the item itself when NeoDB redirects a non-book sibling request", async () => {
+    const client = await connect(
+      stubFetch({ [`GET /api/book/${UUID}/sibling/`]: () => movie }).fetch,
+    );
+    const result = await client.callTool({
+      name: "neodb_get_mark",
+      arguments: { item_uuid: UUID },
+    });
+    expect(resultJson(result)).toEqual({ item_uuid: UUID, marked: false });
   });
 
   it("validates the uuid", async () => {
@@ -216,6 +282,28 @@ describe("neodb_mark_item", () => {
       post_to_fediverse: false,
     });
     expect(calls.some((c) => c.url.pathname === "/api/me/preference")).toBe(false);
+  });
+
+  it("adds and removes tags while keeping the others", async () => {
+    const { fetch, calls } = markStore({ ...existingMark, tags: ["scifi", "rewatch"] });
+    const client = await connect(fetch);
+    const result = await client.callTool({
+      name: "neodb_mark_item",
+      arguments: { item_uuid: UUID, add_tags: ["favourite", "scifi"], remove_tags: ["rewatch"] },
+    });
+    expect(postBody(calls)).toMatchObject({ tags: ["scifi", "favourite"], rating_grade: 8 });
+    expect(resultJson(result)).toMatchObject({ tags: ["scifi", "favourite"] });
+  });
+
+  it("refuses tags together with add_tags", async () => {
+    const { fetch, calls } = markStore(existingMark);
+    const client = await connect(fetch);
+    const result = await client.callTool({
+      name: "neodb_mark_item",
+      arguments: { item_uuid: UUID, tags: ["a"], add_tags: ["b"] },
+    });
+    expect(result.isError).toBe(true);
+    expect(calls).toHaveLength(0);
   });
 
   it("drops the old time when the shelf changes, and clears fields on request", async () => {
@@ -522,6 +610,35 @@ describe("neodb_search_library", () => {
     });
   });
 
+  afterEach(() => resetLibrarySearchStatus());
+
+  const unavailable = () =>
+    Response.json({ message: "Search is not available now" }, { status: 503 });
+  const toolNames = async (fetch: Parameters<typeof connect>[0]) =>
+    (await (await connect(fetch)).listTools()).tools.map((t) => t.name);
+
+  it("is left out after a probe answers 503, and kept after other errors", async () => {
+    const down = stubFetch({ "GET /api/me/search": unavailable });
+    await probeLibrarySearch(
+      new NeoDBClient({ baseUrl: BASE_URL, token: TOKEN, fetch: down.fetch }),
+    );
+    expect(librarySearchUnavailable(BASE_URL)).toBe(true);
+    expect(await toolNames(down.fetch)).not.toContain("neodb_search_library");
+    // Cached: a second probe does not ask NeoDB again.
+    await probeLibrarySearch(
+      new NeoDBClient({ baseUrl: BASE_URL, token: TOKEN, fetch: down.fetch }),
+    );
+    expect(down.calls).toHaveLength(1);
+
+    resetLibrarySearchStatus();
+    const broken = stubFetch({});
+    await probeLibrarySearch(
+      new NeoDBClient({ baseUrl: BASE_URL, token: TOKEN, fetch: broken.fetch }),
+    );
+    expect(librarySearchUnavailable(BASE_URL)).toBe(false);
+    expect(await toolNames(broken.fetch)).toContain("neodb_search_library");
+  });
+
   it("suggests neodb_list_shelf when search is unavailable (503)", async () => {
     const { fetch } = stubFetch({
       "GET /api/me/search": () =>
@@ -534,5 +651,7 @@ describe("neodb_search_library", () => {
     });
     expect(result.isError).toBe(true);
     expect(JSON.stringify(result.content)).toMatch(/not available.*neodb_list_shelf/);
+    // Later servers (e.g. the next HTTP request) leave the tool out.
+    expect(await toolNames(fetch)).not.toContain("neodb_search_library");
   });
 });

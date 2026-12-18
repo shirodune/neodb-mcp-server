@@ -104,26 +104,42 @@ try {
   console.error(`neodb_list_collections: total=${collections.total}`);
   if (collections.items[0]) {
     const c = await call("neodb_get_collection", {
-      collection_uuid: collections.items[0].collection_uuid,
+      collection: collections.items[0].collection_uuid,
     });
     console.error(`neodb_get_collection: ${c.total} items`);
   }
 
-  // May be unavailable on the instance (503); then the error must point to neodb_list_shelf.
-  const library = await client.callTool({
-    name: "neodb_search_library",
-    arguments: { query: "Arrival" },
-  });
-  const libraryText = (library.content as Array<{ text: string }>)[0]?.text ?? "";
-  assert.ok(!libraryText.includes(token), "token leaked into neodb_search_library output");
-  if (library.isError) {
-    assert.match(libraryText, /neodb_list_shelf/, `neodb_search_library failed: ${libraryText}`);
-    console.error("neodb_search_library: unavailable on this instance (503 hint OK)");
-  } else {
-    console.error(`neodb_search_library: total=${JSON.parse(libraryText).total}`);
-  }
+  // A book edition: when unmarked, neodb_get_mark also looks at its other editions.
+  const edition = await call("neodb_get_mark", { item_uuid: "4DNZzw57hgloDCLMjrROH9" });
+  console.error(
+    `neodb_get_mark (Dune edition): marked=${edition.marked}, ` +
+      `other editions marked=${edition.marked_editions?.length ?? 0}`,
+  );
 
-  console.error(`smoke (${mode}) passed`);
+  const reading = await call("neodb_list_shelf", { shelf: "progress" });
+  console.error(`neodb_list_shelf(progress): total=${reading.total}`);
+
+  // Left out of the tool list when the instance answers 503 (neodb.social).
+  if (!tools.some((t) => t.name === "neodb_search_library")) {
+    console.error("neodb_search_library: left out (library search unavailable on this instance)");
+    console.error(`smoke (${mode}) passed`);
+  } else {
+    // If it fails anyway (503 after the probe), the error must point to neodb_list_shelf.
+    const library = await client.callTool({
+      name: "neodb_search_library",
+      arguments: { query: "Arrival" },
+    });
+    const libraryText = (library.content as Array<{ text: string }>)[0]?.text ?? "";
+    assert.ok(!libraryText.includes(token), "token leaked into neodb_search_library output");
+    if (library.isError) {
+      assert.match(libraryText, /neodb_list_shelf/, `neodb_search_library failed: ${libraryText}`);
+      console.error("neodb_search_library: unavailable on this instance (503 hint OK)");
+    } else {
+      console.error(`neodb_search_library: total=${JSON.parse(libraryText).total}`);
+    }
+
+    console.error(`smoke (${mode}) passed`);
+  }
 } finally {
   await client.close();
   child?.kill();

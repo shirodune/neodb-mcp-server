@@ -60,7 +60,7 @@ export function registerTagTools(
       title: "List items with a tag",
       description:
         "List the items the user has tagged with one tag (compact items). " +
-        "Use neodb_get_mark for the user's mark on one of them.",
+        "Use neodb_get_marks for the user's marks on them.",
       inputSchema: z.strictObject({ tag: tagTitle, page, page_size: pageSize }),
       annotations: READ_ONLY,
     },

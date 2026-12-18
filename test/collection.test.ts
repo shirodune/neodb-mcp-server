@@ -27,6 +27,9 @@ const collection = {
   owner: {},
 };
 
+const LIST = "GET /api/me/collection/";
+const byUuid = { [`GET ${C_PATH}`]: () => collection };
+
 const echo = (call: RecordedCall) => ({ ...collection, ...(call.body as object) });
 const bodyOf = (calls: RecordedCall[], method: string) =>
   calls.find((c) => c.method === method)?.body;
@@ -71,7 +74,7 @@ describe("neodb_get_collection", () => {
     const client = await connect(fetch);
     const result = await client.callTool({
       name: "neodb_get_collection",
-      arguments: { collection_uuid: C_UUID },
+      arguments: { collection: C_UUID },
     });
     expect(resultJson(result)).toMatchObject({
       title: "Best sci-fi",
@@ -84,13 +87,47 @@ describe("neodb_get_collection", () => {
   });
 
   it("explains an unknown collection", async () => {
-    const client = await connect(stubFetch({}).fetch);
+    const client = await connect(
+      stubFetch({ [LIST]: () => ({ data: [collection], pages: 1, count: 1 }) }).fetch,
+    );
     const result = await client.callTool({
       name: "neodb_get_collection",
-      arguments: { collection_uuid: C_UUID },
+      arguments: { collection: C_UUID },
     });
     expect(result.isError).toBe(true);
-    expect(JSON.stringify(result.content)).toMatch(/neodb_list_collections/);
+    expect(JSON.stringify(result.content)).toMatch(/no collection called .*neodb_list_collections/);
+  });
+
+  it("finds a collection by its title, ignoring case", async () => {
+    const other = { ...collection, uuid: "1aaaaaaaaaaaaaaaaaaaaa", title: "Other" };
+    const { fetch, calls } = stubFetch({
+      [LIST]: (call) =>
+        call.url.searchParams.get("page") === "1"
+          ? { data: [other], pages: 2, count: 2 }
+          : { data: [collection], pages: 2, count: 2 },
+      ...byUuid,
+      [`GET ${C_PATH}/item/`]: () => ({ data: [], pages: 0, count: 0 }),
+    });
+    const client = await connect(fetch);
+    const result = await client.callTool({
+      name: "neodb_get_collection",
+      arguments: { collection: "best SCI-FI" },
+    });
+    expect(resultJson(result)).toMatchObject({ collection_uuid: C_UUID, title: "Best sci-fi" });
+    expect(calls.filter((c) => c.url.pathname === "/api/me/collection/")).toHaveLength(2);
+  });
+
+  it("asks for a uuid when several collections share the title", async () => {
+    const twin = { ...collection, uuid: "1aaaaaaaaaaaaaaaaaaaaa" };
+    const client = await connect(
+      stubFetch({ [LIST]: () => ({ data: [collection, twin], pages: 1, count: 2 }) }).fetch,
+    );
+    const result = await client.callTool({
+      name: "neodb_delete_collection",
+      arguments: { collection: "Best sci-fi" },
+    });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toMatch(/2 collections .*1aaaaaaaaaaaaaaaaaaaaa/);
   });
 });
 
@@ -132,7 +169,7 @@ describe("neodb_save_collection", () => {
     const client = await connect(fetch);
     await client.callTool({
       name: "neodb_save_collection",
-      arguments: { collection_uuid: C_UUID, title: "Renamed" },
+      arguments: { collection: C_UUID, title: "Renamed" },
     });
     expect(bodyOf(calls, "PUT")).toEqual({
       title: "Renamed",
@@ -145,47 +182,54 @@ describe("neodb_save_collection", () => {
 
 describe("neodb_delete_collection", () => {
   it("deletes a collection", async () => {
-    const { fetch } = stubFetch({ [`DELETE ${C_PATH}`]: () => ({ message: "OK" }) });
+    const { fetch } = stubFetch({ ...byUuid, [`DELETE ${C_PATH}`]: () => ({ message: "OK" }) });
     const client = await connect(fetch);
     const result = await client.callTool({
       name: "neodb_delete_collection",
-      arguments: { collection_uuid: C_UUID },
+      arguments: { collection: C_UUID },
     });
-    expect(resultJson(result)).toEqual({ collection_uuid: C_UUID, deleted: true });
+    expect(resultJson(result)).toEqual({
+      collection_uuid: C_UUID,
+      title: "Best sci-fi",
+      deleted: true,
+    });
   });
 });
 
 describe("neodb_add_to_collection", () => {
   it("adds an item without a note in one call", async () => {
     const { fetch, calls } = stubFetch({
+      ...byUuid,
       [`POST ${C_PATH}/item/`]: () => ({ message: "OK" }),
     });
     const client = await connect(fetch);
     const result = await client.callTool({
       name: "neodb_add_to_collection",
-      arguments: { collection_uuid: C_UUID, item_uuid: ITEM },
+      arguments: { collection: C_UUID, item_uuid: ITEM },
     });
-    expect(calls.map((c) => c.method)).toEqual(["POST"]);
+    expect(calls.map((c) => c.method)).toEqual(["GET", "POST"]);
     expect(bodyOf(calls, "POST")).toEqual({ item_uuid: ITEM, note: "" });
     expect(resultJson(result)).toEqual({ collection_uuid: C_UUID, item_uuid: ITEM, added: true });
   });
 
   it("also sets the note, in case the item was already there", async () => {
     const { fetch, calls } = stubFetch({
+      ...byUuid,
       [`POST ${C_PATH}/item/`]: () => ({ message: "OK" }),
       [`PUT ${C_PATH}/item/${ITEM}`]: () => ({ message: "OK", item: movie, note: "Why" }),
     });
     const client = await connect(fetch);
     await client.callTool({
       name: "neodb_add_to_collection",
-      arguments: { collection_uuid: C_UUID, item_uuid: ITEM, note: "Why" },
+      arguments: { collection: C_UUID, item_uuid: ITEM, note: "Why" },
     });
-    expect(calls.map((c) => c.method)).toEqual(["POST", "PUT"]);
+    expect(calls.map((c) => c.method)).toEqual(["GET", "POST", "PUT"]);
     expect(bodyOf(calls, "PUT")).toEqual({ note: "Why" });
   });
 
   it("passes NeoDB's message for dynamic collections", async () => {
     const { fetch } = stubFetch({
+      ...byUuid,
       [`POST ${C_PATH}/item/`]: () =>
         Response.json(
           { message: "Item list of dynamic collection cannot be updated" },
@@ -195,7 +239,7 @@ describe("neodb_add_to_collection", () => {
     const client = await connect(fetch);
     const result = await client.callTool({
       name: "neodb_add_to_collection",
-      arguments: { collection_uuid: C_UUID, item_uuid: ITEM },
+      arguments: { collection: C_UUID, item_uuid: ITEM },
     });
     expect(result.isError).toBe(true);
     expect(JSON.stringify(result.content)).toMatch(/dynamic collection cannot be updated/);
@@ -205,14 +249,15 @@ describe("neodb_add_to_collection", () => {
 describe("neodb_remove_from_collection", () => {
   it("removes an item", async () => {
     const { fetch, calls } = stubFetch({
+      ...byUuid,
       [`DELETE ${C_PATH}/item/${ITEM}`]: () => ({ message: "OK" }),
     });
     const client = await connect(fetch);
     const result = await client.callTool({
       name: "neodb_remove_from_collection",
-      arguments: { collection_uuid: C_UUID, item_uuid: ITEM },
+      arguments: { collection: C_UUID, item_uuid: ITEM },
     });
-    expect(calls.map((c) => c.method)).toEqual(["DELETE"]);
+    expect(calls.map((c) => c.method)).toEqual(["GET", "DELETE"]);
     expect(resultJson(result)).toEqual({ collection_uuid: C_UUID, item_uuid: ITEM, removed: true });
   });
 });

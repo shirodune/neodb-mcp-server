@@ -10,7 +10,7 @@ import type { Config } from "./config.ts";
 const LOCALHOST_NAMES = ["localhost", "127.0.0.1", "[::1]"];
 
 /** Builds a server for one request, acting as the owner of `token`. */
-export type TokenServerFactory = (token: string) => McpServer;
+export type TokenServerFactory = (token: string) => McpServer | Promise<McpServer>;
 
 export function createHttpApp(
   config: Pick<Config, "host" | "allowedHosts">,
