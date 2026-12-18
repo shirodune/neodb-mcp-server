@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.31** (2026-12-18) — v0.6.0 released to npm and the MCP Registry (M7 done). Next: see the §6 backlog.
+> Status: **v1.34** (2026-12-18) — v0.6.0 released (M7 done). M8 (OAuth, R2) implemented; live sign-in pending.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -61,7 +61,7 @@ Typical requests it should serve:
 
 ### Non-goals (MVP)
 
-- Public hosted instance, MCP OAuth (R2), built-in OAuth login flow.
+- Public hosted instance (R2 in M8 is for self-hosting).
 - MCP resources, prompts, MCP Apps UI.
 - Articles, webhooks, Mastodon timeline/social features, recommendations.
 - Cover uploads, collection reordering.
@@ -99,6 +99,11 @@ Typical requests it should serve:
 | `MCP_TRANSPORT` | no | `stdio` | `stdio` or `http`. |
 | `PORT` | no | `3000` | HTTP mode only. |
 | `HOST` | no | `127.0.0.1` | HTTP mode only; `0.0.0.0` listens on all interfaces. Host validation stays on whatever the bind address, so add the names clients use to `ALLOWED_HOSTS`. |
+| `MCP_AUTH` | no | `token` | HTTP mode only: `token` (R1, the client sends a NeoDB token) or `oauth` (R2, sign-in; §6 M8). |
+| `PUBLIC_URL` | oauth: yes | — | The server's public HTTPS base URL; the MCP endpoint is `<PUBLIC_URL>/mcp`. |
+| `OAUTH_SECRET` | oauth: yes | — | ≥ 32 random bytes, base64; encrypts codes and tokens. Changing it signs everyone out. |
+| `NEODB_CLIENT_ID` / `NEODB_CLIENT_SECRET` | oauth: yes | — | This server's app on the NeoDB instance (registered once, redirect `<PUBLIC_URL>/oauth/callback`). |
+| `OAUTH_ALLOWED_USERS` | no | — | oauth: comma-separated NeoDB usernames allowed to sign in (D27). |
 | `ALLOWED_HOSTS` | no | — | HTTP mode only; comma-separated hostnames to accept in the `Host` header in addition to `localhost`/`127.0.0.1`/`[::1]` (e.g. `mybox.tailnet.ts.net`, `mcp.example.com`). Needed behind reverse proxies, `tailscale serve`, or when binding `0.0.0.0` (DNS-rebinding protection via SDK `createMcpExpressApp`). |
 
 Startup: missing token → print actionable message to stderr and exit non-zero.
@@ -297,9 +302,71 @@ Decisions:
 
 - D24 [DECIDED] CI stages (`npm stage publish`); the maintainer approves each release on npmjs.com with 2FA (maintainer, 2026-12-18: follow npm's recommendation). A stolen workflow or dependency cannot publish alone. The trusted publisher keeps the default "stage only". The registry step waits up to 30 min for the approval; after that, rerun the workflow (npm is skipped once the version is live). Rejected: direct `npm publish` from CI.
 
+### M8 (v0.7.0) — remote sign-in with OAuth (R2)
+
+Goal: a self-hosted HTTP server that clients sign in to with OAuth ("Connect" → NeoDB login → Allow), instead of pasting a NeoDB token into a header. Who needs it: ChatGPT (OAuth or no auth only), claude.ai orgs where a custom header would be shared by all members, and anyone who would rather not paste a token. Running it still needs a public HTTPS URL. Hosting it for strangers stays out of scope (§7.1); everything else keeps working as today.
+
+Facts (research 2026-12-18; NeoDB source at 5b02604, the version neodb.social runs; MCP spec and client docs):
+
+- **NeoDB as an OAuth server** (Takahē code, not django-oauth-toolkit): apps are registered per instance with Mastodon-style `POST /api/v1/apps` (`client_name`, `redirect_uris`, no auth needed) → `client_id` + `client_secret`. Authorization code only; the token endpoint requires the client secret (no public clients). The scope string must be `read write` (the NeoDB API checks exact `read`/`write`). Tokens never expire, and there is no refresh grant. Each approval creates a new token, listed (and revocable) under Account → Authorized apps. A consent page is shown every time (no auto-approve). The code is valid for 60 s and is single-use; `state` round-trips. PKCE and `response_mode=fragment` are advertised in NeoDB's metadata but not implemented. Errors are shown as an HTML page, and "Deny" does nothing.
+- **MCP authorization, spec 2026-07-28**:
+  - The MCP server is an OAuth resource server: it MUST serve protected resource metadata (RFC 9728) and answer 401 with `WWW-Authenticate: Bearer resource_metadata=…`.
+  - Its authorization server MUST serve RFC 8414 metadata, advertise PKCE `S256`, and SHOULD send `iss` in authorization responses.
+  - Client registration: CIMD (a URL as `client_id`, whose JSON document lists `redirect_uris`) is SHOULD; DCR is MAY and deprecated.
+  - Tokens MUST be issued for this server: audience = its canonical URL (RFC 8707). A token issued for something else MUST NOT be accepted or passed through. R1, which forwards a NeoDB token, is exactly this "token passthrough".
+  - A proxy that uses one static client ID upstream MUST show its own consent page for each client before sending the user to the upstream server (confused deputy).
+  - That consent page MUST show the client's name, the scopes and the redirect URI; it MUST be protected against CSRF and framing. A cookie that carries the upstream `state` MUST NOT be set before the user approves.
+- **TypeScript SDK v2** only covers the resource-server half: `requireBearerAuth` with an `expectedResource` audience check, plus `mcpAuthMetadataRouter`. The authorization-server helpers (`mcpAuthRouter`, `ProxyOAuthServerProvider`) are frozen in `server-legacy`, to be removed in v3, and pass upstream tokens through. So the authorization-server endpoints are ours to write.
+- **Clients**:
+  - claude.ai uses CIMD when the metadata has `client_id_metadata_document_supported: true` and `none` among `token_endpoint_auth_methods_supported`; otherwise it falls back to DCR. Callback `https://claude.ai/api/mcp/auth_callback`. It refreshes on a 401 and before expiry. Without refresh tokens, users must sign in again.
+  - Claude Code supports CIMD (`https://claude.ai/oauth/claude-code-client-metadata`, loopback redirects on a random port) and DCR.
+  - ChatGPT prefers CIMD, needs `iss` for its stable redirect URI, and sends `resource`.
+- **Prior art**: Cloudflare workers-oauth-provider and FastMCP OAuthProxy both keep server-side storage. FastMCP never gives the upstream token to the client, shows consent by default, and uses a 1-year access token when the upstream has no refresh grant. No stateless reference implementation was found.
+
+Design (proposed):
+
+1. **Mode.** `MCP_AUTH=oauth` (HTTP only) turns on the OAuth endpoints and makes `/mcp` accept only tokens this server issued; R1 bearer passthrough stays the default (`MCP_AUTH=token`). Required with `oauth`:
+   - `PUBLIC_URL` (e.g. `https://neodb-mcp.example.com`; the canonical resource is `<PUBLIC_URL>/mcp`);
+   - `OAUTH_SECRET` (≥ 32 random bytes, base64);
+   - `NEODB_CLIENT_ID` and `NEODB_CLIENT_SECRET`, from registering the server once on the instance with `redirect_uris=<PUBLIC_URL>/oauth/callback`, using a curl line in the README.
+2. **Endpoints.**
+   - `/.well-known/oauth-protected-resource[/mcp]`.
+   - `/.well-known/oauth-authorization-server`: issuer `PUBLIC_URL`; `S256` only; `token_endpoint_auth_methods_supported: ["none"]`; `client_id_metadata_document_supported: true`; `authorization_response_iss_parameter_supported: true`; grants `authorization_code` and `refresh_token`.
+   - `GET /oauth/authorize`: our consent page.
+   - `POST /oauth/authorize`: approve, then redirect to NeoDB.
+   - `GET /oauth/callback`: NeoDB returns here. The server exchanges NeoDB's code for a NeoDB token, then redirects to the client with our code, `state` and `iss`.
+   - `POST /oauth/token`.
+3. **Clients (CIMD).**
+   - `client_id` must be an https URL. The server fetches the document: 5 s timeout, ≤ 64 KB, no redirects, and only public addresses, as an SSRF guard.
+   - The document's `client_id` must equal the URL, and `redirect_uri` must be one of its `redirect_uris`: an exact match, except that the port is ignored for `http://localhost` and `http://127.0.0.1`.
+   - PKCE `S256` and an exact `resource` are required (`resource` may be omitted, and then defaults to the canonical URL).
+4. **Consent page.**
+   - Every sign-in shows a minimal HTML page with: the client's name and `client_id` host, the redirect host (with a warning for localhost), the NeoDB instance, and the access requested (read and write, or read only).
+   - CSRF: a random `__Host-` cookie (Secure, HttpOnly, SameSite=Lax) set on GET must match the form. The page sends `frame-ancestors 'none'` and `X-Frame-Options: DENY`.
+   - On Allow, a second `__Host-` cookie binds the NeoDB `state` to this browser. `/oauth/callback` checks it, and it lasts 10 min.
+5. **Stateless tokens.**
+   - Every artifact is AES-256-GCM-encrypted JSON under a key derived from `OAUTH_SECRET`: the upstream `state`, our code (60 s), access token (1 h) and refresh token (90 days). Each carries a type, an expiry, the client and the audience; codes and tokens also carry the NeoDB token.
+   - `/mcp` decrypts the bearer token, checks its type, audience and expiry, and uses the NeoDB token inside. Clients never see a NeoDB token.
+   - A refresh returns a new access token and a new refresh token. It first checks the NeoDB token (`GET /api/me`) and answers `invalid_grant` if NeoDB rejects it, so the client asks the user to sign in again.
+6. **Sign-out and revocation.**
+   - Revoke the app under NeoDB → Account → Authorized apps (one entry per sign-in). Within an hour, the next refresh fails and the client asks to sign in again.
+   - Changing `OAUTH_SECRET` signs everyone out.
+7. **Limits of being stateless (accepted).**
+   - Our codes are not strictly single-use. They live 60 s and are bound to the client's PKCE verifier, so a stolen code is useless.
+   - Old refresh tokens stay valid until they expire (rotation without reuse detection).
+   - No per-token revocation endpoint.
+8. **Tests.** Unit tests stub NeoDB and the CIMD fetch and run the whole flow in-process: metadata, consent, CSRF, callback, token, refresh, and `/mcp` with a good, expired, wrong-audience and passthrough token. Live: one sign-in from a real client (claude.ai or Claude Code) through a public HTTPS URL, with the maintainer.
+
+Decisions:
+
+- D25 [DECIDED] Where sign-in state lives: (a) **stateless** encrypted codes and tokens (above), with no database, same as the rest of the server; or (b) a SQLite file, for strict single-use codes, refresh-token reuse detection and a revocation endpoint, at the cost of a dependency and a volume to keep. Proposed: (a).
+- D26 [DECIDED] Client registration: (a) **CIMD only**, which claude.ai, Claude Code and ChatGPT all support; or (b) also DCR (deprecated), for clients without CIMD. That could also be stateless, with the encrypted registration as the `client_id`. Proposed: (a); local clients can use stdio, and DCR can be added if a client needs it.
+- D27 [DECIDED] Who may sign in: (a) **an optional `OAUTH_ALLOWED_USERS`** list of NeoDB usernames, checked at the callback; when it is empty, any account on the instance can sign in; or (b) no list. Proposed: (a), and the README recommends setting it, so a personal server does not become a public one (§7.1).
+- D28 [DECIDED] Token lifetimes: access 1 h, refresh 90 days, renewed on each refresh. Proposed as written.
+
 ### Backlog (not scheduled)
 
-- R2 (MCP OAuth), MCPB bundle, Docker/GHCR, MCP resources/prompts.
+- MCPB bundle, Docker/GHCR, MCP resources/prompts.
 
 ## 7. Behavior
 
@@ -315,7 +382,7 @@ Decisions:
 |-------|------|------|---------|
 | R0 (MVP) | stdio | `NEODB_TOKEN` env | Claude Desktop/Code, Cursor, VS Code, … (local) |
 | R1 (MVP) | Stateless Streamable HTTP at `/mcp`, self-hosted (`MCP_TRANSPORT=http`) | Each request carries the user's NeoDB token in `Authorization: Bearer`; server stores nothing | Any client that supports custom headers, incl. claude.ai custom connectors ("request headers", all plans; server must be public HTTPS on port 443) |
-| R2 | MCP OAuth (per-user sign-in instead of a pasted token) | Needs research: NeoDB publishes RFC 8414 metadata + dynamic app registration, but MCP forbids token passthrough, so likely the server acts as its own OAuth proxy | OAuth-only clients; Team/Enterprise orgs where a request header would be shared by all members |
+| R2 (M8) | MCP OAuth (per-user sign-in instead of a pasted token), `MCP_AUTH=oauth` | The server is its own OAuth authorization server (CIMD clients, PKCE, stateless encrypted tokens) and a confidential OAuth client of the NeoDB instance; clients never see a NeoDB token (§6 M8) | OAuth-only clients (ChatGPT); claude.ai orgs where a request header would be shared by all members; anyone who prefers signing in to pasting a token |
 
 Hosting a public shared instance is out of scope: the operator would see every user's token.
 
@@ -352,7 +419,8 @@ neodb-mcp-server/
 ├── src/
 │   ├── index.ts        # entry: load config, start stdio or HTTP
 │   ├── server.ts       # createServer(client, config): registers tools
-│   ├── http.ts         # R1: Streamable HTTP + bearer extraction
+│   ├── http.ts         # Streamable HTTP: R1 bearer extraction, or R2 via oauth.ts
+│   ├── oauth.ts        # R2: authorization server (CIMD, consent, NeoDB callback, sealed tokens)
 │   ├── config.ts       # env parsing & validation
 │   ├── client.ts       # NeoDB HTTP client: auth, timeout, actionable errors
 │   ├── format.ts       # API → compact shapes
@@ -382,7 +450,8 @@ neodb-mcp-server/
 6. M5 — Batch mark lookup (§6) + tests; live read check; tag `v0.4.0`. ✅ 2026-12-18
 7. M6 — Agent-facing fixes (§6) + tests; live read and write checks; model acceptance (§10) incl. adding a tag to a tagged mark; tag `v0.5.0`. ✅ 2026-12-18
 8. M7 — npm package + MCP Registry (§6); release workflow; tag `v0.6.0`. ✅ 2026-12-18
-9. Later — see the §6 backlog.
+9. M8 — remote sign-in with OAuth (R2, §6) + tests; live sign-in from a real client with the maintainer; tag `v0.7.0`.
+10. Later — see the §6 backlog.
 
 ## 12. Open questions
 
@@ -427,3 +496,6 @@ neodb-mcp-server/
 - 2026-12-18 — v1.29 First npm publish done by the maintainer as `0.5.0` (npm showed a `0.0.0-stage` placeholder first). Plan changed: the trusted publisher is added now and v0.6.0 is the first CI release.
 - 2026-12-18 — v1.30 Trusted publisher added; version 0.6.0.
 - 2026-12-18 — v1.31 v0.6.0 released through CI (staged on npm, approved by the maintainer, listed in the MCP Registry). M7 done.
+- 2026-12-18 — v1.32 M8 drafted from research (NeoDB OAuth source, MCP spec 2026-07-28, SDK v2, claude.ai/Claude Code/ChatGPT docs): `MCP_AUTH=oauth`, own authorization server with CIMD, per-client consent, stateless encrypted tokens wrapping the NeoDB token; D25–D28 open. R2 removed from the non-goals.
+- 2026-12-18 — v1.33 D25–D28 decided as proposed (maintainer): stateless tokens, CIMD only, optional `OAUTH_ALLOWED_USERS`, 1 h / 90 days. NeoDB OAuth facts re-checked against its source (PKCE absent, no expiry/refresh, secret required, exact `read`/`write` scopes, 60 s single-use code, consent every time, dead Deny link, HTML errors).
+- 2026-12-18 — v1.34 M8 implemented: `src/oauth.ts` (metadata, CIMD with an SSRF guard, consent page with CSRF cookie, NeoDB callback, sealed codes/tokens, refresh with a NeoDB check, allow-list), `/mcp` via SDK `requireBearerAuth` with `expectedResource`; 137 unit tests (whole flow in-process; mutations of the CSRF and PKCE checks are caught). The built server boots in OAuth mode, and Claude Code's real CIMD document passes (loopback port ignored). README: "Sign-in with OAuth".

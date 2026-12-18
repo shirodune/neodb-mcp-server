@@ -111,6 +111,7 @@ Then use `"command": "node"` and `"args": ["/absolute/path/to/neodb-mcp-server/d
 | `MCP_TRANSPORT` | `stdio` | `http` to run as a service (below) |
 | `HOST` / `PORT` | `127.0.0.1` / `3000` | HTTP listen address |
 | `ALLOWED_HOSTS` | — | Extra hostnames allowed in the `Host` header, comma-separated |
+| `MCP_AUTH` | `token` | `oauth` for sign-in (below); then also `PUBLIC_URL`, `OAUTH_SECRET`, `NEODB_CLIENT_ID`, `NEODB_CLIENT_SECRET` and optionally `OAUTH_ALLOWED_USERS` |
 
 ## HTTP mode (optional)
 
@@ -130,6 +131,33 @@ The server is stateless and keeps no token: each request must send `Authorizatio
 
 **claude.ai**: with a public HTTPS URL (e.g. Cloudflare Tunnel), add it under Connectors → Add custom connector and put `Authorization: Bearer <token>` under request headers. A tailnet-only URL is not reachable from claude.ai.
 
+### Sign-in with OAuth (optional)
+
+Instead of pasting a token, clients can sign in: "Connect" → NeoDB login → Allow. Works with claude.ai, Claude Code and ChatGPT, which register through a client metadata document (CIMD). It needs a public HTTPS URL (e.g. Cloudflare Tunnel; a tailnet is not reachable from claude.ai or ChatGPT). Clients never see your NeoDB token: the server gives them its own short-lived tokens and stores nothing.
+
+1. Register the server as an app on your NeoDB instance, once:
+
+   ```bash
+   curl https://neodb.social/api/v1/apps -d client_name=neodb-mcp-server \
+     -d redirect_uris=https://your-host/oauth/callback -d website=https://github.com/shirodune/neodb-mcp-server
+   ```
+
+   Keep the `client_id` and `client_secret` from the answer.
+
+2. Run the server:
+
+   ```bash
+   MCP_TRANSPORT=http MCP_AUTH=oauth PUBLIC_URL=https://your-host ALLOWED_HOSTS=your-host \
+   OAUTH_SECRET="$(openssl rand -base64 32)" NEODB_CLIENT_ID=… NEODB_CLIENT_SECRET=… \
+   OAUTH_ALLOWED_USERS=your-neodb-username npx -y @shirodune/neodb-mcp-server
+   ```
+
+   Keep `OAUTH_SECRET` fixed (store it, don't generate it on every start): changing it signs everyone out. Set `OAUTH_ALLOWED_USERS` (NeoDB usernames, comma-separated); without it anyone with an account on the instance can use your server.
+
+3. Connect: in claude.ai, Connectors → Add custom connector → `https://your-host/mcp`, no headers. In Claude Code, `claude mcp add --transport http neodb https://your-host/mcp`, then `/mcp` to sign in.
+
+Each sign-in shows two pages: this server's (which app, and where access is sent) and NeoDB's. Sign out by revoking the app on NeoDB under Account → Authorized apps; the client asks you to sign in again within an hour.
+
 ## Troubleshooting
 
 | Problem | Fix |
@@ -139,6 +167,8 @@ The server is stateless and keeps no token: each request must send `Authorizatio
 | HTTP mode answers `401` | Send `Authorization: Bearer <token>` |
 | HTTP mode answers `403` | The `Host` header is not allowed; add your hostname to `ALLOWED_HOSTS` |
 | A link stays `pending` | NeoDB is still importing it; ask again in a minute |
+| Sign-in stops at a NeoDB error page, or "NeoDB did not issue a token" | The NeoDB app's redirect URI must be exactly `<PUBLIC_URL>/oauth/callback`; check `NEODB_CLIENT_ID` and `NEODB_CLIENT_SECRET` |
+| "This sign-in has expired or was started in another browser" | Start connecting again from the app, and finish within 10 minutes in the same browser |
 
 ## Development
 

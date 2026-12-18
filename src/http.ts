@@ -1,11 +1,15 @@
-/** R1: stateless Streamable HTTP with per-request bearer token passthrough (SPEC §7.1). */
+/**
+ * Stateless Streamable HTTP (SPEC §7.1): R1 takes the NeoDB token from each request's bearer
+ * header; R2 (OAuth) accepts only access tokens this server issued (src/oauth.ts).
+ */
 
 import type { Server } from "node:http";
-import { createMcpExpressApp } from "@modelcontextprotocol/express";
+import { createMcpExpressApp, requireBearerAuth } from "@modelcontextprotocol/express";
 import { toNodeHandler } from "@modelcontextprotocol/node";
 import { type AuthInfo, createMcpHandler, type McpServer } from "@modelcontextprotocol/server";
 import type { Express, NextFunction, Request, Response } from "express";
 import type { Config } from "./config.ts";
+import type { OAuthServer } from "./oauth.ts";
 
 const LOCALHOST_NAMES = ["localhost", "127.0.0.1", "[::1]"];
 
@@ -15,11 +19,14 @@ export type TokenServerFactory = (token: string) => McpServer | Promise<McpServe
 export function createHttpApp(
   config: Pick<Config, "host" | "allowedHosts">,
   makeServer: TokenServerFactory,
+  oauth?: OAuthServer,
 ): Express {
   const handler = createMcpHandler(({ authInfo }) => {
-    // requireBearer guarantees a token; the check keeps the factory honest.
-    if (!authInfo?.token) throw new Error("Missing bearer token");
-    return makeServer(authInfo.token);
+    // OAuth access tokens carry the NeoDB token inside; in R1 the bearer token is the NeoDB token.
+    const neodbToken = oauth ? authInfo?.extra?.neodbToken : authInfo?.token;
+    // The auth middleware guarantees a token; the check keeps the factory honest.
+    if (typeof neodbToken !== "string" || !neodbToken) throw new Error("Missing NeoDB token");
+    return makeServer(neodbToken);
   });
   const nodeHandler = toNodeHandler(handler, {
     onerror: (error) => console.error("[neodb-mcp-server] HTTP handler error:", error.message),
@@ -28,12 +35,21 @@ export function createHttpApp(
   // Always validate Host and Origin (DNS-rebinding protection), whatever HOST is bound to:
   // the SDK skips the check for non-loopback binds unless hosts are listed explicitly.
   const hosts = [...LOCALHOST_NAMES, ...config.allowedHosts];
+  if (oauth) hosts.push(oauth.resource.hostname);
   const app = createMcpExpressApp({
     host: config.host,
     allowedHosts: hosts,
     allowedOrigins: hosts,
   });
-  app.all("/mcp", requireBearer, (req, res) => void nodeHandler(req, res, req.body));
+  const auth = oauth
+    ? requireBearerAuth({
+        verifier: oauth.verifier,
+        expectedResource: oauth.resource,
+        resourceMetadataUrl: oauth.resourceMetadataUrl,
+      })
+    : requireBearer;
+  if (oauth) app.use(oauth.router);
+  app.all("/mcp", auth, (req, res) => void nodeHandler(req, res, req.body));
   return app;
 }
 
@@ -55,10 +71,12 @@ function requireBearer(req: Request, res: Response, next: NextFunction): void {
 export function startHttp(
   config: Pick<Config, "host" | "port" | "allowedHosts">,
   makeServer: TokenServerFactory,
+  oauth?: OAuthServer,
 ): Server {
-  const app = createHttpApp(config, makeServer);
+  const app = createHttpApp(config, makeServer, oauth);
   const server = app.listen(config.port, config.host, () => {
     console.error(`neodb-mcp-server listening on http://${config.host}:${config.port}/mcp`);
+    if (oauth) console.error(`OAuth sign-in on; clients connect to ${oauth.resource.href}`);
   });
   server.on("error", (error: NodeJS.ErrnoException) => {
     const hint = error.code === "EADDRINUSE" ? " (port already in use; set PORT)" : "";

@@ -2,6 +2,21 @@
 
 export type Transport = "stdio" | "http";
 
+/** HTTP auth: the client sends a NeoDB token (R1), or signs in with OAuth (R2, SPEC §6 M8). */
+export type AuthMode = "token" | "oauth";
+
+export interface OAuthConfig {
+  /** The server's public base URL (origin, no trailing slash); the MCP endpoint is `/mcp` under it. */
+  publicUrl: string;
+  /** Key material (≥ 32 bytes) for sealing codes and tokens. */
+  secret: Buffer;
+  /** This server's app on the NeoDB instance. */
+  neodbClientId: string;
+  neodbClientSecret: string;
+  /** NeoDB usernames allowed to sign in (lowercase); empty = anyone on the instance. */
+  allowedUsers: string[];
+}
+
 export interface Config {
   /** NeoDB instance base URL, without trailing slash. */
   baseUrl: string;
@@ -13,6 +28,10 @@ export interface Config {
   port: number;
   /** Extra hostnames accepted in the Host header (HTTP mode). */
   allowedHosts: string[];
+  /** HTTP mode only. */
+  auth: AuthMode;
+  /** Set when auth is "oauth". */
+  oauth?: OAuthConfig;
 }
 
 export class ConfigError extends Error {
@@ -33,6 +52,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     );
   }
 
+  const auth = parseAuthMode(env.MCP_AUTH);
+  if (auth === "oauth" && transport !== "http") {
+    throw new ConfigError("MCP_AUTH=oauth needs MCP_TRANSPORT=http.");
+  }
+
   return {
     baseUrl,
     token,
@@ -44,7 +68,60 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       .split(",")
       .map((h) => h.trim())
       .filter(Boolean),
+    auth,
+    oauth: auth === "oauth" ? parseOAuth(env) : undefined,
   };
+}
+
+function parseAuthMode(value: string | undefined): AuthMode {
+  const v = value?.trim().toLowerCase() || "token";
+  if (v === "token" || v === "oauth") return v;
+  throw new ConfigError(`MCP_AUTH must be "token" or "oauth", got "${value}".`);
+}
+
+function parseOAuth(env: NodeJS.ProcessEnv): OAuthConfig {
+  const required = (name: string): string => {
+    const value = env[name]?.trim();
+    if (!value)
+      throw new ConfigError(`MCP_AUTH=oauth needs ${name} (see the README, "Sign-in with OAuth").`);
+    return value;
+  };
+  const publicUrl = parsePublicUrl(required("PUBLIC_URL"));
+  const secret = Buffer.from(required("OAUTH_SECRET"), "base64");
+  if (secret.length < 32) {
+    throw new ConfigError(
+      "OAUTH_SECRET must be at least 32 random bytes, base64-encoded. Generate one with: openssl rand -base64 32",
+    );
+  }
+  return {
+    publicUrl,
+    secret,
+    neodbClientId: required("NEODB_CLIENT_ID"),
+    neodbClientSecret: required("NEODB_CLIENT_SECRET"),
+    allowedUsers: (env.OAUTH_ALLOWED_USERS ?? "")
+      .split(",")
+      .map((u) => u.trim().replace(/^@/, "").toLowerCase())
+      .filter(Boolean),
+  };
+}
+
+function parsePublicUrl(raw: string): string {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new ConfigError(
+      `PUBLIC_URL is not a valid URL: "${raw}". Example: https://mcp.example.com`,
+    );
+  }
+  const loopback = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) {
+    throw new ConfigError(`PUBLIC_URL must use https (http only for localhost), got "${raw}".`);
+  }
+  if (url.pathname !== "/" || url.search || url.hash) {
+    throw new ConfigError(`PUBLIC_URL must be an origin without a path, got "${raw}".`);
+  }
+  return url.origin;
 }
 
 function parseTransport(value: string | undefined): Transport {

@@ -5,6 +5,7 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { NeoDBClient } from "./client.ts";
 import { ConfigError, loadConfig } from "./config.ts";
 import { startHttp } from "./http.ts";
+import { createOAuthServer } from "./oauth.ts";
 import { createServer } from "./server.ts";
 import { probeLibrarySearch } from "./tools/shelf.ts";
 
@@ -18,12 +19,29 @@ async function main(): Promise<void> {
         "[neodb-mcp-server] NEODB_TOKEN is ignored in HTTP mode; each request must send its own bearer token.",
       );
     }
-    startHttp(config, async (token) => {
-      const client = new NeoDBClient({ baseUrl: config.baseUrl, token });
-      // Asks NeoDB only when the cached result is missing or older than an hour.
-      await probeLibrarySearch(client);
-      return createServer(client, options);
-    });
+    let oauth: ReturnType<typeof createOAuthServer> | undefined;
+    if (config.oauth) {
+      oauth = createOAuthServer({
+        config: config.oauth,
+        baseUrl: config.baseUrl,
+        readOnly: config.readOnly,
+      });
+      if (config.oauth.allowedUsers.length === 0) {
+        console.error(
+          `[neodb-mcp-server] OAUTH_ALLOWED_USERS is empty: anyone with an account on ${config.baseUrl} can sign in.`,
+        );
+      }
+    }
+    startHttp(
+      config,
+      async (token) => {
+        const client = new NeoDBClient({ baseUrl: config.baseUrl, token });
+        // Asks NeoDB only when the cached result is missing or older than an hour.
+        await probeLibrarySearch(client);
+        return createServer(client, options);
+      },
+      oauth,
+    );
     return;
   }
 

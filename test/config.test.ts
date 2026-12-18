@@ -11,6 +11,8 @@ describe("loadConfig", () => {
       host: "127.0.0.1",
       port: 3000,
       allowedHosts: [],
+      auth: "token",
+      oauth: undefined,
     });
   });
 
@@ -54,5 +56,53 @@ describe("loadConfig", () => {
     [{ NEODB_READ_ONLY: "yes" }],
   ])("rejects invalid values %o", (env) => {
     expect(() => loadConfig({ NEODB_TOKEN: "t", ...env })).toThrow(ConfigError);
+  });
+
+  describe("MCP_AUTH=oauth", () => {
+    const env = {
+      MCP_TRANSPORT: "http",
+      MCP_AUTH: "oauth",
+      PUBLIC_URL: "https://mcp.example.com/",
+      OAUTH_SECRET: Buffer.alloc(32, 1).toString("base64"),
+      NEODB_CLIENT_ID: "tk-1",
+      NEODB_CLIENT_SECRET: "s",
+      OAUTH_ALLOWED_USERS: "Alice, @bob",
+    };
+
+    it("parses the OAuth settings", () => {
+      expect(loadConfig(env)).toMatchObject({
+        auth: "oauth",
+        oauth: {
+          publicUrl: "https://mcp.example.com",
+          neodbClientId: "tk-1",
+          neodbClientSecret: "s",
+          allowedUsers: ["alice", "bob"],
+        },
+      });
+    });
+
+    it("needs HTTP mode and every required setting", () => {
+      expect(() => loadConfig({ ...env, MCP_TRANSPORT: "stdio", NEODB_TOKEN: "t" })).toThrow(
+        /MCP_TRANSPORT=http/,
+      );
+      for (const name of ["PUBLIC_URL", "OAUTH_SECRET", "NEODB_CLIENT_ID", "NEODB_CLIENT_SECRET"]) {
+        expect(() => loadConfig({ ...env, [name]: "" })).toThrow(new RegExp(name));
+      }
+    });
+
+    it("rejects a short secret and a non-https or path-bearing PUBLIC_URL", () => {
+      expect(() => loadConfig({ ...env, OAUTH_SECRET: "c2hvcnQ=" })).toThrow(/at least 32/);
+      expect(() => loadConfig({ ...env, PUBLIC_URL: "http://mcp.example.com" })).toThrow(/https/);
+      expect(() => loadConfig({ ...env, PUBLIC_URL: "https://mcp.example.com/neodb" })).toThrow(
+        /without a path/,
+      );
+      expect(loadConfig({ ...env, PUBLIC_URL: "http://localhost:3000" }).oauth?.publicUrl).toBe(
+        "http://localhost:3000",
+      );
+    });
+
+    it("rejects an unknown MCP_AUTH", () => {
+      expect(() => loadConfig({ ...env, MCP_AUTH: "basic" })).toThrow(ConfigError);
+    });
   });
 });
