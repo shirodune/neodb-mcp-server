@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.36** (2026-12-18) — v0.6.0 released (M7 done). M8 (OAuth, R2) done; releasing v0.7.0.
+> Status: **v1.37** (2026-12-18) — v0.6.0 released (M7 done). v0.7.0 released (M8 done). Next: see the §6 backlog.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -501,3 +501,4 @@ neodb-mcp-server/
 - 2026-12-18 — v1.34 M8 implemented: `src/oauth.ts` (metadata, CIMD with an SSRF guard, consent page with CSRF cookie, NeoDB callback, sealed codes/tokens, refresh with a NeoDB check, allow-list), `/mcp` via SDK `requireBearerAuth` with `expectedResource`; 137 unit tests (whole flow in-process; mutations of the CSRF and PKCE checks are caught). The built server boots in OAuth mode, and Claude Code's real CIMD document passes (loopback port ignored). README: "Sign-in with OAuth".
 - 2026-12-18 — v1.35 Live sign-in passed (maintainer, claude.ai custom connector, CIMD, through a temporary Cloudflare tunnel at a maintainer-owned subdomain, `OAUTH_ALLOWED_USERS` = the maintainer): consent page → NeoDB → connected, and a read-only tool call answered with the account. Found and fixed on the way: the consent page sent `Referrer-Policy: no-referrer`, so browsers posted the form with `Origin: null`, which the Origin check refused; now `same-origin`, and the tests post with an Origin (an `Origin: null` mutation fails 10 tests). Refresh after 1 h not tried live (unit-tested). A NeoDB app `neodb-mcp-server` stays registered on neodb.social (NeoDB has no delete endpoint); the tunnel was deleted.
 - 2026-12-18 — v1.36 Version 0.7.0 (M8).
+- 2026-12-18 — v1.37 v0.7.0 released through CI (staged, approved by the maintainer; npm `latest` with provenance; MCP Registry 0.7.0 active and latest); `pnpm smoke` passes against the npm-installed package. M8 done.
