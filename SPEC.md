@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.19** (2026-12-18) — v0.3.0 released (M4 done). M5 (batch mark lookup) implemented; release pending.
+> Status: **v1.20** (2026-12-18) — v0.4.0 released (M5 done). Next: see the §6 backlog.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -325,7 +325,7 @@ neodb-mcp-server/
 3. M2 — MVP tools (§6) + tests + README (source, Tailscale, Cloudflare Tunnel recipes); tag `v0.1.0`. The GitHub repo stays local/private until M2 is done, then is made public. ✅ 2026-12-17
 4. M3 — Progress, reviews, mark history, library search (§6) + tests; live read checks; live write check of progress and reviews on a private mark (with the maintainer's approval); tag `v0.2.0`. ✅ 2026-12-17
 5. M4 — Notes, tags, collections (§6) + tests; live write check on private test data (with the maintainer's approval); tag `v0.3.0`. ✅ 2026-12-17
-6. M5 — Batch mark lookup (§6) + tests; live read check; tag `v0.4.0`.
+6. M5 — Batch mark lookup (§6) + tests; live read check; tag `v0.4.0`. ✅ 2026-12-18
 7. Later — see the §6 backlog.
 
 ## 12. Open questions
@@ -359,3 +359,4 @@ neodb-mcp-server/
 - 2026-12-17 — v1.17 v0.3.0 released (M4 done).
 - 2026-12-18 — v1.18 D22: personal records only, discovery not planned. M5 drafted: `neodb_get_marks` (batch mark lookup).
 - 2026-12-18 — v1.19 M5 implemented: `neodb_get_marks` (27 tools), duplicate uuids collapsed, 107 unit tests; live read checks pass (stdio and HTTP); the write check now also looks the test mark up in a batch.
+- 2026-12-18 — v1.20 Live write check passed (batch lookup found the private test mark; account clean afterwards). v0.4.0 released (M5 done).
