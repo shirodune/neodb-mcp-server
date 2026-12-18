@@ -6,6 +6,7 @@ import { NeoDBClient } from "./client.ts";
 import { ConfigError, loadConfig } from "./config.ts";
 import { startHttp } from "./http.ts";
 import { createOAuthServer } from "./oauth.ts";
+import { resolveOAuthConfig } from "./oauth-state.ts";
 import { createServer } from "./server.ts";
 import { probeLibrarySearch } from "./tools/shelf.ts";
 
@@ -22,15 +23,10 @@ async function main(): Promise<void> {
     let oauth: ReturnType<typeof createOAuthServer> | undefined;
     if (config.oauth) {
       oauth = createOAuthServer({
-        config: config.oauth,
+        config: await resolveOAuthConfig(config.oauth, config.baseUrl),
         baseUrl: config.baseUrl,
         readOnly: config.readOnly,
       });
-      if (config.oauth.allowedUsers.length === 0) {
-        console.error(
-          `[neodb-mcp-server] OAUTH_ALLOWED_USERS is empty: anyone with an account on ${config.baseUrl} can sign in.`,
-        );
-      }
     }
     startHttp(
       config,

@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.48** (2026-12-18) — v0.7.3 released (M11, review fixes). Next: see the §6 backlog.
+> Status: **v1.50** (2026-12-18) — v0.7.3 released. M12 (simpler OAuth setup) implemented; live check and release pending.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -96,14 +96,15 @@ Typical requests it should serve:
 | `NEODB_TOKEN` | stdio: yes | — | Personal token (from `<instance>/account/preferences/apps/create`). Ignored in HTTP mode. |
 | `NEODB_URL` | no | `https://neodb.social` | Instance base URL. |
 | `NEODB_READ_ONLY` | no | `false` | If `true`, write tools are not registered. |
-| `MCP_TRANSPORT` | no | `stdio` | `stdio` or `http`. |
+| `MCP_TRANSPORT` | no | `stdio` (`http` with `MCP_AUTH=oauth`) | `stdio` or `http`. |
 | `PORT` | no | `3000` | HTTP mode only. |
 | `HOST` | no | `127.0.0.1` | HTTP mode only; `0.0.0.0` listens on all interfaces. Host validation stays on whatever the bind address, so add the names clients use to `ALLOWED_HOSTS`. |
 | `MCP_AUTH` | no | `token` | HTTP mode only: `token` (R1, the client sends a NeoDB token) or `oauth` (R2, sign-in; §6 M8). |
 | `PUBLIC_URL` | oauth: yes | — | The server's public HTTPS base URL; the MCP endpoint is `<PUBLIC_URL>/mcp`. |
-| `OAUTH_SECRET` | oauth: yes | — | ≥ 32 random bytes, base64; encrypts codes and tokens. Changing it signs everyone out. |
-| `NEODB_CLIENT_ID` / `NEODB_CLIENT_SECRET` | oauth: yes | — | This server's app on the NeoDB instance (registered once, redirect `<PUBLIC_URL>/oauth/callback`). |
-| `OAUTH_ALLOWED_USERS` | no | — | oauth: comma-separated NeoDB usernames allowed to sign in (D27). |
+| `OAUTH_SECRET` | no | generated | ≥ 32 random bytes, base64; encrypts codes and tokens. If unset, generated once and kept in the state file (M12). Changing it signs everyone out. |
+| `NEODB_CLIENT_ID` / `NEODB_CLIENT_SECRET` | no | registered | This server's app on the NeoDB instance (redirect `<PUBLIC_URL>/oauth/callback`). If unset, registered at start and kept in the state file (M12); set both or neither. |
+| `OAUTH_ALLOWED_USERS` | oauth: yes | — | Comma-separated NeoDB usernames allowed to sign in (D27, required since M12). |
+| `STATE_DIR` | no | `~/.config/neodb-mcp-server` | oauth: where the state file `oauth.json` (generated secret, registered app) is kept. |
 | `ALLOWED_HOSTS` | no | — | HTTP mode only; comma-separated hostnames to accept in the `Host` header in addition to `localhost`/`127.0.0.1`/`[::1]` (e.g. `mybox.tailnet.ts.net`, `mcp.example.com`). Needed behind reverse proxies, `tailscale serve`, or when binding `0.0.0.0` (DNS-rebinding protection via SDK `createMcpExpressApp`). |
 
 Startup: missing token → print actionable message to stderr and exit non-zero.
@@ -361,7 +362,7 @@ Decisions:
 
 - D25 [DECIDED] Where sign-in state lives: (a) **stateless** encrypted codes and tokens (above), with no database, same as the rest of the server; or (b) a SQLite file, for strict single-use codes, refresh-token reuse detection and a revocation endpoint, at the cost of a dependency and a volume to keep. Proposed: (a).
 - D26 [DECIDED] Client registration: (a) **CIMD only**, which claude.ai, Claude Code and ChatGPT all support; or (b) also DCR (deprecated), for clients without CIMD. That could also be stateless, with the encrypted registration as the `client_id`. Proposed: (a); local clients can use stdio, and DCR can be added if a client needs it.
-- D27 [DECIDED] Who may sign in: (a) **an optional `OAUTH_ALLOWED_USERS`** list of NeoDB usernames, checked at the callback; when it is empty, any account on the instance can sign in; or (b) no list. Proposed: (a), and the README recommends setting it, so a personal server does not become a public one (§7.1).
+- D27 [DECIDED, superseded by D32 in M12] Who may sign in: (a) **an optional `OAUTH_ALLOWED_USERS`** list of NeoDB usernames, checked at the callback; when it is empty, any account on the instance can sign in; or (b) no list. Proposed: (a), and the README recommends setting it, so a personal server does not become a public one (§7.1).
 - D28 [DECIDED] Token lifetimes: access 1 h, refresh 90 days, renewed on each refresh. Proposed as written.
 
 ### M9 (v0.7.1) — server instructions
@@ -447,6 +448,60 @@ Tests (the review also found tests that did not test what they claimed):
 - Plus a test for each fix above that can run offline.
 
 Security fixes also get a mutation check: reverting the fix must fail a test.
+
+### M12 (v0.8.0) — simpler OAuth setup
+
+Why: running the OAuth mode (M8) took registering an app with curl, generating a secret with openssl, and about 7 variables. The maintainer found that too much.
+
+Research 2026-12-18 (READMEs and source of similar servers; Cloudflare, Claude and OpenAI docs):
+
+- **Other NeoDB MCP servers.** The only other one (xytangme/neodb-mcp) is local-only: clone, uv, a virtualenv and a hand-edited config. Our `npx` line is already simpler.
+- **Closest peer: trakt-mcp.** It is self-hosted, has its own OAuth server and is meant for claude.ai. Setup: 3 required variables (client id, `PUBLIC_URL`, an allowlist), Docker Compose behind Caddy, a Trakt app created by hand, and a passphrase set once.
+- **Strava servers and Cloudflare's GitHub OAuth demo.** A Deploy button or `wrangler` steps, the upstream app still created by hand, and 2–3 secrets set by hand.
+- **Not removable.** Claude reaches custom connectors only from Anthropic's cloud, on every client, so web, mobile and ChatGPT always need a public HTTPS URL. Tunnels into a local server exist only for Claude Enterprise and for ChatGPT with a Platform account.
+- **Removable.**
+  - NeoDB's `POST /api/v1/apps` needs no authentication. Mastodon clients register per instance and redirect URI on first use and cache the result (Elk: `servers:v4:<server>:<host>`).
+  - Self-hosted tools generate their encryption key on first start and keep it (n8n: `~/.n8n`).
+
+Changes:
+
+1. **State file.** `<STATE_DIR>/oauth.json` (default `~/.config/neodb-mcp-server`):
+   - the directory is created with mode 700 and the file with mode 600, written atomically;
+   - it holds `secret` and `apps`, keyed by `<NEODB_URL> <PUBLIC_URL>/oauth/callback`;
+   - it is read and written only in OAuth mode, at start;
+   - it is never printed, and the log names only the file.
+2. **Secret.** If `OAUTH_SECRET` is unset, the secret comes from the state file. If the file has none, 32 random bytes are generated and saved.
+3. **NeoDB app.** If `NEODB_CLIENT_ID`/`NEODB_CLIENT_SECRET` are unset, the app comes from the state file under this instance and callback.
+   - If there is none, the server registers one at start: `POST <NEODB_URL>/api/v1/apps` with `client_name=neodb-mcp-server`, `redirect_uris=<PUBLIC_URL>/oauth/callback`, `website=<repo>`, no redirects and a 30 s timeout. It then saves the app.
+   - A new `PUBLIC_URL` or instance gets its own app.
+   - If registration fails, the server stops with an actionable message.
+4. **Overrides.** Values set in the environment win and are not written to the file, so M8 deployments keep working unchanged. Setting only one of the two client variables is an error.
+5. **`MCP_AUTH=oauth` implies HTTP.** `MCP_TRANSPORT` defaults to `http` with `oauth`; an explicit `stdio` is an error.
+6. **`OAUTH_ALLOWED_USERS` is required with `oauth`.** It replaces the empty-list warning. This is a breaking change for M8 deployments without a list, so the version is 0.8.0.
+7. **README.** The OAuth section becomes:
+   - run `MCP_AUTH=oauth PUBLIC_URL=… OAUTH_ALLOWED_USERS=… npx -y @shirodune/neodb-mcp-server` behind an HTTPS tunnel;
+   - connect from claude.ai, Claude Code or ChatGPT;
+   - optionally, run it as a service: a systemd unit and a pinned version.
+
+Result: OAuth mode needs 3 variables (`MCP_AUTH`, `PUBLIC_URL`, `OAUTH_ALLOWED_USERS`) instead of 7, and no curl or openssl step.
+
+Tests (offline: stub fetch, temporary directory):
+- First start generates the secret and registers the app, writing mode 600 in a 700 directory. The second start makes no NeoDB call and reuses both.
+- Environment values win and nothing is written.
+- A new `PUBLIC_URL` registers a new app.
+- A failed registration gives an error without secrets.
+- A corrupt state file gives an error naming the file.
+- Config: oauth implies http; stdio with oauth is refused; the allowlist is required; one client variable alone is refused.
+
+Live (maintainer's approval, with a temporary tunnel): start with only the 3 variables against neodb.social, which registers an app, then sign in from claude.ai or ChatGPT.
+
+Decisions:
+
+- D31 [DECIDED] The state file lives in `STATE_DIR`, default `~/.config/neodb-mcp-server` (maintainer, 2026-12-18).
+- D32 [DECIDED] `OAUTH_ALLOWED_USERS` is required in OAuth mode; D27's empty list is dropped (maintainer, 2026-12-18).
+- D33 [DECIDED] `MCP_AUTH=oauth` implies `MCP_TRANSPORT=http` (maintainer, 2026-12-18).
+
+Not now (research): a Cloudflare Workers "Deploy" button, which our stateless design would allow on the free plan without KV, but it adds a second runtime; Docker (shelved); a built-in quick tunnel, whose hostname changes on every run and which Cloudflare calls testing-only.
 
 ### Backlog (not scheduled)
 
@@ -547,7 +602,8 @@ neodb-mcp-server/
 10. M9 — server instructions (§6) + tests; model acceptance; tag `v0.7.1`. ✅ 2026-12-18
 11. M10 — ChatGPT sign-in fix (§6) + tests; tag `v0.7.2`. ✅ 2026-12-18
 12. M11 — fixes from the outside code review (§6); tag `v0.7.3`. ✅ 2026-12-18
-13. Later — see the §6 backlog.
+13. M12 — simpler OAuth setup (§6); tag `v0.8.0`.
+14. Later — see the §6 backlog.
 
 ## 12. Open questions
 
@@ -609,3 +665,5 @@ neodb-mcp-server/
 - 2026-12-18 — v1.46 M11 from a Codex full-repository review: 16 confirmed low/medium findings (token redaction, no redirects for secrets, CIMD deadline and size limit, audience-bound sealing, redirect URI rules, per-item mark serialization, import budget, probe retry, collection title limit, release and smoke-script safety, missing tests). Approved by the maintainer, incl. mark serialization.
 - 2026-12-18 — v1.47 M11 implemented: 146 unit tests (7 new). Mutation check: reverting any of 11 fixes (redaction, no redirects, audience binding, streamed size limit, DNS deadline, generic fetch error, redirect URI rules, mark serialization, probe retry, collection limit, import timing) fails a test. Release step simulated with a stub npm (E404 → stage, published → skip, other error → fail). `pnpm smoke` passes over stdio and HTTP; with the port taken it now fails without sending the token. Also fixed: the server printed "listening" on a listen error (Express 5). Version 0.7.3.
 - 2026-12-18 — v1.48 ChatGPT sign-in verified live on v0.7.3 (M10): `resource` is the canonical `/mcp` URL. Temporary tunnel removed.
+- 2026-12-18 — v1.49 M12 from research on similar servers: auto-generated secret and auto-registered NeoDB app in a state file, `MCP_AUTH=oauth` implies HTTP, allowlist required. D31–D33 decided by the maintainer as proposed.
+- 2026-12-18 — v1.50 M12 implemented (`src/oauth-state.ts`; 152 unit tests). Mutation check: file mode, app reuse, no redirects, required allowlist and oauth-implies-http are each caught. Built server: a missing allowlist and an unreachable instance stop it with actionable messages and nothing written. The log names the state file only after saving it. README OAuth section rewritten: 3 variables, ChatGPT, systemd.

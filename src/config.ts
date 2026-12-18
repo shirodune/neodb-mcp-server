@@ -1,19 +1,37 @@
 /** Server configuration, read from environment variables (SPEC §5). */
 
+import { homedir } from "node:os";
+import { join } from "node:path";
+
 export type Transport = "stdio" | "http";
 
 /** HTTP auth: the client sends a NeoDB token (R1), or signs in with OAuth (R2, SPEC §6 M8). */
 export type AuthMode = "token" | "oauth";
 
-export interface OAuthConfig {
+/** OAuth settings from the environment; the secret and the NeoDB app may be missing (SPEC §6 M12). */
+export interface OAuthSettings {
   /** The server's public base URL (origin, no trailing slash); the MCP endpoint is `/mcp` under it. */
+  publicUrl: string;
+  /** OAUTH_SECRET, if set. */
+  secret?: Buffer;
+  /** NEODB_CLIENT_ID / NEODB_CLIENT_SECRET, if set (both or neither). */
+  neodbClientId?: string;
+  neodbClientSecret?: string;
+  /** NeoDB usernames allowed to sign in (lowercase, never empty). */
+  allowedUsers: string[];
+  /** Where the state file (generated secret, registered app) is kept. */
+  stateDir: string;
+}
+
+/** Complete OAuth configuration, after the state file filled in what the environment left out. */
+export interface OAuthConfig {
   publicUrl: string;
   /** Key material (≥ 32 bytes) for sealing codes and tokens. */
   secret: Buffer;
   /** This server's app on the NeoDB instance. */
   neodbClientId: string;
   neodbClientSecret: string;
-  /** NeoDB usernames allowed to sign in (lowercase); empty = anyone on the instance. */
+  /** NeoDB usernames allowed to sign in (lowercase). */
   allowedUsers: string[];
 }
 
@@ -31,7 +49,7 @@ export interface Config {
   /** HTTP mode only. */
   auth: AuthMode;
   /** Set when auth is "oauth". */
-  oauth?: OAuthConfig;
+  oauth?: OAuthSettings;
 }
 
 export class ConfigError extends Error {
@@ -41,7 +59,14 @@ export class ConfigError extends Error {
 const DEFAULT_BASE_URL = "https://neodb.social";
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const transport = parseTransport(env.MCP_TRANSPORT);
+  const auth = parseAuthMode(env.MCP_AUTH);
+  // Sign-in only works over HTTP, so oauth implies it (SPEC §6 M12, D33).
+  const transport = parseTransport(env.MCP_TRANSPORT, auth === "oauth" ? "http" : "stdio");
+  if (auth === "oauth" && transport !== "http") {
+    throw new ConfigError(
+      "MCP_AUTH=oauth needs MCP_TRANSPORT=http (or leave MCP_TRANSPORT unset).",
+    );
+  }
   const baseUrl = parseBaseUrl(env.NEODB_URL);
   const token = env.NEODB_TOKEN?.trim() || undefined;
 
@@ -50,11 +75,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       `NEODB_TOKEN is not set. Create a personal token at ${baseUrl}/account/preferences/apps/create ` +
         "(Account > Authorized apps > Create personal token) and pass it in the NEODB_TOKEN environment variable.",
     );
-  }
-
-  const auth = parseAuthMode(env.MCP_AUTH);
-  if (auth === "oauth" && transport !== "http") {
-    throw new ConfigError("MCP_AUTH=oauth needs MCP_TRANSPORT=http.");
   }
 
   return {
@@ -79,30 +99,50 @@ function parseAuthMode(value: string | undefined): AuthMode {
   throw new ConfigError(`MCP_AUTH must be "token" or "oauth", got "${value}".`);
 }
 
-function parseOAuth(env: NodeJS.ProcessEnv): OAuthConfig {
-  const required = (name: string): string => {
-    const value = env[name]?.trim();
-    if (!value)
-      throw new ConfigError(`MCP_AUTH=oauth needs ${name} (see the README, "Sign-in with OAuth").`);
-    return value;
+function parseOAuth(env: NodeJS.ProcessEnv): OAuthSettings {
+  const value = (name: string): string | undefined => env[name]?.trim() || undefined;
+  const required = (name: string, why = ""): string => {
+    const v = value(name);
+    if (!v) {
+      throw new ConfigError(
+        `MCP_AUTH=oauth needs ${name}${why} (see the README, "Sign-in with OAuth").`,
+      );
+    }
+    return v;
   };
   const publicUrl = parsePublicUrl(required("PUBLIC_URL"));
-  const secret = Buffer.from(required("OAUTH_SECRET"), "base64");
-  if (secret.length < 32) {
+  // Required (D32): without it, anyone with an account on the instance could use the server.
+  const allowedUsers = required("OAUTH_ALLOWED_USERS", ": the NeoDB usernames allowed to sign in")
+    .split(",")
+    .map((u) => u.trim().replace(/^@/, "").toLowerCase())
+    .filter(Boolean);
+  if (allowedUsers.length === 0) {
+    throw new ConfigError("OAUTH_ALLOWED_USERS must list at least one NeoDB username.");
+  }
+  const rawSecret = value("OAUTH_SECRET");
+  const secret = rawSecret === undefined ? undefined : parseSecret(rawSecret, "OAUTH_SECRET");
+  const neodbClientId = value("NEODB_CLIENT_ID");
+  const neodbClientSecret = value("NEODB_CLIENT_SECRET");
+  if ((neodbClientId === undefined) !== (neodbClientSecret === undefined)) {
     throw new ConfigError(
-      "OAUTH_SECRET must be at least 32 random bytes, base64-encoded. Generate one with: openssl rand -base64 32",
+      "Set both NEODB_CLIENT_ID and NEODB_CLIENT_SECRET, or neither (the server then registers its own app).",
     );
   }
-  return {
-    publicUrl,
-    secret,
-    neodbClientId: required("NEODB_CLIENT_ID"),
-    neodbClientSecret: required("NEODB_CLIENT_SECRET"),
-    allowedUsers: (env.OAUTH_ALLOWED_USERS ?? "")
-      .split(",")
-      .map((u) => u.trim().replace(/^@/, "").toLowerCase())
-      .filter(Boolean),
-  };
+  const stateDir =
+    value("STATE_DIR") ??
+    join(value("XDG_CONFIG_HOME") ?? join(homedir(), ".config"), "neodb-mcp-server");
+  return { publicUrl, secret, neodbClientId, neodbClientSecret, allowedUsers, stateDir };
+}
+
+/** Decodes a base64 secret of at least 32 bytes. */
+export function parseSecret(raw: string, source: string): Buffer {
+  const secret = Buffer.from(raw, "base64");
+  if (secret.length < 32) {
+    throw new ConfigError(
+      `${source} must be at least 32 random bytes, base64-encoded. Generate one with: openssl rand -base64 32`,
+    );
+  }
+  return secret;
 }
 
 function parsePublicUrl(raw: string): string {
@@ -124,8 +164,8 @@ function parsePublicUrl(raw: string): string {
   return url.origin;
 }
 
-function parseTransport(value: string | undefined): Transport {
-  const v = value?.trim().toLowerCase() || "stdio";
+function parseTransport(value: string | undefined, fallback: Transport): Transport {
+  const v = value?.trim().toLowerCase() || fallback;
   if (v === "stdio" || v === "http") return v;
   throw new ConfigError(`MCP_TRANSPORT must be "stdio" or "http", got "${value}".`);
 }

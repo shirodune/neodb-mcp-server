@@ -362,7 +362,7 @@ export function createOAuthServer(options: OAuthOptions): OAuthServer {
   });
 
   async function exchangeUpstreamCode(code: string): Promise<string> {
-    const hint = `Check NEODB_CLIENT_ID and NEODB_CLIENT_SECRET, and that the NeoDB app's redirect URI is exactly ${callbackUrl}.`;
+    const hint = `Check that this server's NeoDB app (NEODB_CLIENT_ID, or the one in the state file) is valid and has the redirect URI ${callbackUrl}.`;
     let response: globalThis.Response;
     try {
       response = await fetchFn(new URL("/oauth/token", baseUrl), {

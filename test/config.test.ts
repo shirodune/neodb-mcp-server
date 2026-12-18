@@ -81,13 +81,33 @@ describe("loadConfig", () => {
       });
     });
 
-    it("needs HTTP mode and every required setting", () => {
+    it("needs only PUBLIC_URL and OAUTH_ALLOWED_USERS, and implies HTTP (M12)", () => {
+      const config = loadConfig({
+        MCP_AUTH: "oauth",
+        PUBLIC_URL: "https://mcp.example.com",
+        OAUTH_ALLOWED_USERS: "alice",
+        HOME: "/home/someone",
+        XDG_CONFIG_HOME: "/cfg",
+      });
+      expect(config.transport).toBe("http");
+      expect(config.oauth).toMatchObject({
+        secret: undefined,
+        neodbClientId: undefined,
+        neodbClientSecret: undefined,
+        stateDir: "/cfg/neodb-mcp-server",
+      });
+      expect(loadConfig({ ...env, STATE_DIR: "/srv/state" }).oauth?.stateDir).toBe("/srv/state");
+    });
+
+    it("refuses stdio, a missing PUBLIC_URL or allowlist, and one client variable alone", () => {
       expect(() => loadConfig({ ...env, MCP_TRANSPORT: "stdio", NEODB_TOKEN: "t" })).toThrow(
         /MCP_TRANSPORT=http/,
       );
-      for (const name of ["PUBLIC_URL", "OAUTH_SECRET", "NEODB_CLIENT_ID", "NEODB_CLIENT_SECRET"]) {
+      for (const name of ["PUBLIC_URL", "OAUTH_ALLOWED_USERS"]) {
         expect(() => loadConfig({ ...env, [name]: "" })).toThrow(new RegExp(name));
       }
+      expect(() => loadConfig({ ...env, OAUTH_ALLOWED_USERS: " , @ " })).toThrow(/at least one/);
+      expect(() => loadConfig({ ...env, NEODB_CLIENT_SECRET: "" })).toThrow(/both/);
     });
 
     it("rejects a short secret and a non-https or path-bearing PUBLIC_URL", () => {
