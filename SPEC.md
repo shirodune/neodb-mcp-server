@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.60** (2026-12-19) — v0.8.0 released; M14 (fixes from a usage report) implemented as 0.8.1, not yet released.
+> Status: **v1.61** (2026-12-19) — v0.8.0 released; M14 implemented as 0.8.1, not yet released; M15 (release from a commit on `main`) drafted, D34 open.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -562,6 +562,41 @@ Tests (offline, stub fetch): a 429 during import polling ends as pending, not an
 
 Live: `pnpm smoke` on the maintainer's machine before the release; the public reads (show, season, search) can also be checked without a token.
 
+### M15 — release from a commit on `main` (draft, no new version)
+
+Why: Claude Code cloud sessions cannot publish a GitHub Release, so the maintainer has to create every release by hand (found 2026-12-19 while releasing v0.8.1). Facts checked that day:
+
+- The session's GitHub proxy answered `POST /repos/{owner}/{repo}/releases` with 403 "Creating, editing, or deleting releases is not permitted for this session type". Branch pushes, including to `main`, work.
+- Claude Code's docs (Cloud environments → GitHub proxy): all GitHub operations go through a proxy that keeps the user's credentials outside the session, and it rejects branch deletions and pushes of anything but a branch, such as a tag. The docs do not mention releases, give no reason, and name no setting that lifts this.
+- Other users hit the same: anthropics/claude-code #104232 (release creation; closed by the stale bot) and #113195 (tags, deletions, releases; open), neither with an answer from Anthropic. Many projects record it in their own repositories.
+- Common workaround: a workflow on `main` creates the tag and the release with its own `GITHUB_TOKEN`. Google's release-please does this through a release pull request and runs the publish steps in the same workflow, because a release created with `GITHUB_TOKEN` starts no other workflow (GitHub docs, "Triggering a workflow from a workflow"). release-please also needs Conventional Commits and a third-party action with write access; too much for us.
+
+Design:
+
+1. **Trigger.** A release is a push to `main` whose last commit is titled exactly `Release X.Y.Z`, where `X.Y.Z` is the version in `package.json`. Its body is the release notes. Other pushes start the workflow, but it skips the release in a few seconds. This keeps the existing `Release X.Y.Z` commit convention.
+2. **`release` job.** `permissions: contents: write`, nothing else, and no dependencies installed.
+   - It stops without error if the tag `vX.Y.Z` already exists.
+   - It fails if the subject does not match the `package.json` version, or if the body is empty.
+   - Otherwise it runs `gh release create vX.Y.Z --target <sha> --title vX.Y.Z --notes-file <body>` with `GITHUB_TOKEN`.
+   - The commit message reaches the shell through an environment variable, never through `${{ }}` (template injection).
+3. **`publish` job.** `needs: release`, with the same steps and permissions as today (`contents: read`, `id-token: write`). It checks out the new tag, and its tag check compares the tag with `package.json`.
+4. **One path.** The `release: published` trigger goes away, so a release created by hand does not publish twice. The workflow file name stays `release.yml`: npm's trusted publisher and the MCP Registry's GitHub OIDC login are bound to the repository and file, not to the trigger.
+5. **Reruns.** If the npm approval times out or a step fails, "Re-run failed jobs" runs `publish` again (also possible from a cloud session through `gh api`). npm is skipped once the version is live, and the registry skips an existing version, as now.
+6. **AGENTS.md.** The release rule changes:
+   - the version is bumped and a `Release X.Y.Z` commit is pushed to `main` only when the maintainer asks;
+   - the maintainer approves on npm with 2FA as before;
+   - the post-release checks are unchanged.
+
+What stays: the human gate is npm's 2FA approval (D24). Pushing a `Release` commit to `main` only stages the package. Only the maintainer and sessions they start can push to `main` (ruleset from M13: no force pushes or deletion).
+
+Rejected: release-please or changesets (see above); a `workflow_dispatch` input to release a version (a second path, and the proxy's handling of workflow dispatches is not documented); a GitHub token with release rights in the cloud environment (visible to every session using it, and its requests still go through the same proxy).
+
+Verify: `zizmor --offline` reports no high findings, including template injection. The first real run is v0.8.1: its version is already on `main` and has no tag, so a `Release 0.8.1` commit (the release notes, plus the SPEC record of the M14 live check) should create the tag and the release, then stage npm. After the maintainer's approval, the usual checks run: npm `latest` with provenance, the MCP Registry marks it latest, and `pnpm smoke` passes on the npm package.
+
+Decision:
+
+- D34 [OPEN] Releases start from a `Release X.Y.Z` commit on `main` instead of a hand-made GitHub Release (changes D16's trigger; D24 unchanged).
+
 ### Backlog (not scheduled)
 
 - Batch writes (M14 finding 6): only if a real workflow needs them.
@@ -668,7 +703,8 @@ neodb-mcp-server/
 13. M12 — simpler OAuth setup (§6); tag `v0.8.0`. ✅ 2026-12-18
 14. M13 — CI hardening (§6); no release. ✅ 2026-12-19
 15. M14 — fixes from a usage report (§6) + tests; tag `v0.8.1`.
-16. Later — see the §6 backlog.
+16. M15 — release from a commit on `main` (§6); first used for `v0.8.1`.
+17. Later — see the §6 backlog.
 
 ## 12. Open questions
 
@@ -742,3 +778,4 @@ neodb-mcp-server/
 - 2026-12-19 — v1.58 M13 done. `zizmor --offline`: 9 findings before (7 high: unpinned actions, cache poisoning in the release job), none after; 4 low or informational left (job names, concurrency). CI passed on the newest pinned majors. Dependabot alerts and security updates on (no open alerts). Ruleset "Protect main" active: `rules/branches/main` lists `deletion` and `non_fast_forward`. The release job is checked at the next release.
 - 2026-12-19 — v1.59 M14 from a usage report, checked against the NeoDB source and the public API: 429 during import counts as pending; show ↔ season links in `neodb_get_item`; progress in `neodb_get_marks`; descriptions on mark dates and sparse search results. Progress dates and sparse search results are upstream behavior; batch writes moved to the backlog; the IMDb format and a suspected date bug wait for examples. Approved by the maintainer.
 - 2026-12-19 — v1.60 M14 implemented: 158 unit tests (6 new, plus a real TV show fixture from the public API). Mutation check: dropping the 429 catch, not counting 429 as pending, the old pending hint, no `season_uuids`, no `show_uuid`, `show_uuid` on non-seasons (a book's work), and no or unconditional progress in `neodb_get_marks` each fail a test. Built server over stdio against neodb.social (public reads only, no token): `neodb_get_item` on Breaking Bad lists 6 `season_uuids`, and season 1 has `show_uuid`. `pnpm smoke` with the maintainer's token is still to run. Version 0.8.1.
+- 2026-12-19 — v1.61 M15 drafted: a cloud session cannot create GitHub Releases (proxy 403; same in anthropics/claude-code #104232 and #113195, no answer from Anthropic), so a `Release X.Y.Z` commit on `main` makes `release.yml` create the tag and release with `GITHUB_TOKEN`, then publish as before. D34 open.
