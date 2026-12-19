@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.53** (2026-12-18) — v0.8.0 released (M12, simpler OAuth setup). Next: see the §6 backlog.
+> Status: **v1.54** (2026-12-18) — v0.8.0 released (M12, simpler OAuth setup). Next: see the §6 backlog.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -562,6 +562,7 @@ Not used: GitHub Packages (requires auth even to install), `npx github:user/repo
 ```
 neodb-mcp-server/
 ├── SPEC.md / README.md / AGENTS.md / LICENSE
+├── docs/remote.md      # remote setup: tunnel, services, clients, HTTP token mode
 ├── package.json / server.json (MCP Registry) / tsconfig.json / tsconfig.build.json / biome.json / vitest.config.ts
 ├── .github/workflows/  # ci.yml (lint, typecheck, test, build), release.yml (npm + MCP Registry)
 ├── src/
@@ -569,6 +570,7 @@ neodb-mcp-server/
 │   ├── server.ts       # createServer(client, config): registers tools
 │   ├── http.ts         # Streamable HTTP: R1 bearer extraction, or R2 via oauth.ts
 │   ├── oauth.ts        # R2: authorization server (CIMD, consent, NeoDB callback, sealed tokens)
+│   ├── oauth-state.ts  # R2: state file (generated secret, auto-registered NeoDB app; M12)
 │   ├── config.ts       # env parsing & validation
 │   ├── client.ts       # NeoDB HTTP client: auth, timeout, actionable errors
 │   ├── format.ts       # API → compact shapes
@@ -670,3 +672,4 @@ neodb-mcp-server/
 - 2026-12-18 — v1.51 M12 verified live: started with only `MCP_AUTH`, `PUBLIC_URL`, `OAUTH_ALLOWED_USERS` (read-only, temporary tunnel), the server generated its secret and registered an app on neodb.social (state file mode 600 in a 700 directory). The maintainer signed in through both consent pages, and a read request answered correctly from the empty account. Tunnel, DNS record and state file removed. Version 0.8.0.
 - 2026-12-18 — v1.52 README OAuth section rewritten as complete steps (maintainer asked): what you need, creating a Cloudflare Tunnel with an explicit `--config` (commands as run in the live tests), trying it, connecting from claude.ai, ChatGPT and Claude Code, and systemd units for the server and the tunnel. Docs only, no release.
 - 2026-12-18 — v1.53 README OAuth steps simplified (maintainer: KISS): tunnel, then start (terminal, or systemd in a collapsed section), then connect. No separate trial run, so the app is registered once.
+- 2026-12-19 — v1.54 README reviewed against large MCP servers (GitHub, Playwright, Context7, Grafana, Supabase, Notion). Changes: local and remote use split; the long remote setup moved to `docs/remote.md` (as GitHub and Grafana keep deployment guides in docs); the configuration table lists every variable; a Security section added (read-only, untrusted text, tokens, `oauth.json`). The systemd example now uses user services: no root except `loginctl enable-linger`, and it works with Node from nvm (`DynamicUser` could not read it). Unit syntax checked with `systemd-analyze --user verify`, not run.

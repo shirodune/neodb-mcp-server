@@ -52,14 +52,12 @@ Unofficial project. Not affiliated with NeoDB.
 
 New marks, reviews, notes and collections use your NeoDB default visibility. Nothing is cross-posted to your linked Mastodon/Threads/Bluesky accounts unless you ask.
 
-## Requirements
+## Quick start (local)
 
-- Node.js 24+
-- A NeoDB account (any instance) and a personal token: **Account → Authorized apps → Create personal token** (`/account/preferences/apps/create`). Choose full access, or read-only together with `NEODB_READ_ONLY=true`.
+For Claude Code, Claude Desktop, Cursor and other clients on your computer.
 
-## Quick start
-
-Add it to your MCP client:
+1. Create a NeoDB token: **Account → Authorized apps → Create personal token** (`/account/preferences/apps/create`). Choose full access, or read-only together with `NEODB_READ_ONLY=true`.
+2. Add the server to your MCP client (needs Node.js 24+):
 
 ```json
 {
@@ -101,145 +99,42 @@ pnpm install && pnpm build
 Then use `"command": "node"` and `"args": ["/absolute/path/to/neodb-mcp-server/dist/index.js"]` in the JSON above.
 </details>
 
-## Configuration
+## Remote: claude.ai, ChatGPT and phones
 
-| Variable | Default | Effect |
-|----------|---------|--------|
-| `NEODB_TOKEN` | — | Your token (required for stdio) |
-| `NEODB_URL` | `https://neodb.social` | Your NeoDB instance |
-| `NEODB_READ_ONLY` | `false` | `true` hides the write tools |
-| `MCP_TRANSPORT` | `stdio` | `http` to run as a service (below); implied by `MCP_AUTH=oauth` |
-| `HOST` / `PORT` | `127.0.0.1` / `3000` | HTTP listen address |
-| `ALLOWED_HOSTS` | — | Extra hostnames allowed in the `Host` header, comma-separated |
-| `MCP_AUTH` | `token` | `oauth` for sign-in (below); then also `PUBLIC_URL` and `OAUTH_ALLOWED_USERS` |
-
-## HTTP mode (optional)
-
-Run one server and use it from several devices:
-
-```bash
-MCP_TRANSPORT=http npx -y @shirodune/neodb-mcp-server    # http://127.0.0.1:3000/mcp
-claude mcp add --transport http neodb https://your-host/mcp --header "Authorization: Bearer your-token"
-```
-
-The server is stateless and keeps no token: each request must send `Authorization: Bearer <NeoDB token>`.
-
-> [!CAUTION]
-> The token travels with every request. Only expose the port over an encrypted channel:
-> - **Tailscale**: `tailscale serve --bg 3000`, then set `ALLOWED_HOSTS=<machine>.<tailnet>.ts.net`.
-> - **Cloudflare Tunnel**: route a hostname to `http://127.0.0.1:3000`, then set `ALLOWED_HOSTS=<that hostname>`. The URL is public; your NeoDB token is the only gate.
-
-**claude.ai**: with a public HTTPS URL (e.g. Cloudflare Tunnel), add it under Connectors → Add custom connector and put `Authorization: Bearer <token>` under request headers. A tailnet-only URL is not reachable from claude.ai.
-
-### Sign-in with OAuth (optional)
-
-Instead of pasting a token, clients sign in: "Connect" → NeoDB login → Allow. This is what claude.ai (web, desktop, mobile) and ChatGPT need. Claude Code works too. Clients never see your NeoDB token: the server gives them its own short-lived tokens.
-
-**What you need**
-
-- A machine that stays on, with Node.js 24+. Claude and ChatGPT connect from their clouds, so the server must be running whenever you use it.
-- A public HTTPS hostname for it. The steps below use a free [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/), which needs a domain on Cloudflare and [`cloudflared`](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/). Any HTTPS reverse proxy to `127.0.0.1:3000` works as well. A tailnet is not enough.
-- Your NeoDB username. Nothing to set up on NeoDB: the server registers itself there.
-
-The examples use `neodb-mcp.example.com`; replace it with your hostname.
-
-**1. Create the tunnel** (once)
-
-```bash
-cloudflared tunnel login                  # pick your domain in the browser
-cloudflared tunnel create neodb-mcp       # prints the tunnel id and writes ~/.cloudflared/<tunnel-id>.json
-```
-
-Save this as `~/.cloudflared/neodb-mcp.yml`, with your tunnel id and home directory:
-
-```yaml
-tunnel: <tunnel-id>
-credentials-file: /home/you/.cloudflared/<tunnel-id>.json
-ingress:
-  - hostname: neodb-mcp.example.com
-    service: http://127.0.0.1:3000
-  - service: http_status:404
-```
-
-```bash
-cloudflared --config ~/.cloudflared/neodb-mcp.yml tunnel route dns <tunnel-id> neodb-mcp.example.com
-```
-
-Always pass `--config`. Without it, `cloudflared` may use another tunnel's `~/.cloudflared/config.yml` and point the hostname there. If you already run `cloudflared` as a service, this second tunnel runs beside it and changes nothing there.
-
-**2. Start the server and the tunnel**
+claude.ai (web, desktop, mobile) and ChatGPT connect to MCP servers from their own clouds, so they need the server on a public HTTPS URL. Run it in sign-in mode on a machine that stays on:
 
 ```bash
 MCP_AUTH=oauth PUBLIC_URL=https://neodb-mcp.example.com OAUTH_ALLOWED_USERS=your-neodb-username \
   npx -y @shirodune/neodb-mcp-server
-cloudflared --config ~/.cloudflared/neodb-mcp.yml tunnel run      # in a second terminal
 ```
 
-`OAUTH_ALLOWED_USERS` lists the NeoDB usernames that may sign in (comma-separated). On the first start the server registers itself as an app on your NeoDB instance and generates its signing secret. Both are kept in `~/.config/neodb-mcp-server/oauth.json` (mode 600; `STATE_DIR` moves it). Deleting that file signs everyone out. To manage them yourself instead, set `OAUTH_SECRET` (`openssl rand -base64 32`) and `NEODB_CLIENT_ID`/`NEODB_CLIENT_SECRET`.
+Then add `https://neodb-mcp.example.com/mcp` as a custom connector and sign in with your NeoDB account. There is nothing to set up on NeoDB: the server registers itself there on the first start.
 
-Both stop when you close the terminals. To keep them running, use systemd instead:
+**[Remote setup guide](https://github.com/shirodune/neodb-mcp-server/blob/main/docs/remote.md)**: a Cloudflare Tunnel for the HTTPS URL, running as a service, connecting each client, and HTTP mode with a token instead of sign-in.
 
-<details>
-<summary>Run both as services (systemd)</summary>
+## Configuration
 
-Install a fixed version and put the settings in a file only root can read:
+| Variable | Default | Effect |
+|----------|---------|--------|
+| `NEODB_TOKEN` | — | Your token (local mode) |
+| `NEODB_URL` | `https://neodb.social` | Your NeoDB instance |
+| `NEODB_READ_ONLY` | `false` | `true` hides the write tools |
+| `MCP_TRANSPORT` | `stdio` | `http` to serve over HTTP; implied by `MCP_AUTH=oauth` |
+| `HOST` / `PORT` | `127.0.0.1` / `3000` | HTTP listen address |
+| `ALLOWED_HOSTS` | — | Extra hostnames allowed in the `Host` header, comma-separated |
+| `MCP_AUTH` | `token` | `oauth` for sign-in (remote) |
+| `PUBLIC_URL` | — | Sign-in: the server's public HTTPS URL (required) |
+| `OAUTH_ALLOWED_USERS` | — | Sign-in: NeoDB usernames that may sign in, comma-separated (required) |
+| `STATE_DIR` | `~/.config/neodb-mcp-server` | Sign-in: where `oauth.json` (generated secret, registered app) is kept |
+| `OAUTH_SECRET`, `NEODB_CLIENT_ID`, `NEODB_CLIENT_SECRET` | generated | Sign-in: set them to manage the secret and the NeoDB app yourself |
 
-```bash
-sudo npm install --prefix /opt/neodb-mcp @shirodune/neodb-mcp-server@VERSION
-printf 'MCP_AUTH=oauth\nPUBLIC_URL=https://neodb-mcp.example.com\nOAUTH_ALLOWED_USERS=your-neodb-username\nSTATE_DIR=/var/lib/neodb-mcp\n' \
-  | sudo install -m 600 /dev/stdin /etc/neodb-mcp.env
-```
+## Security
 
-Add two services. Use the paths from `which node` (Node 24+) and `which cloudflared`, and your user name:
-
-```ini
-# /etc/systemd/system/neodb-mcp.service
-[Unit]
-Description=neodb-mcp-server
-After=network-online.target
-
-[Service]
-EnvironmentFile=/etc/neodb-mcp.env
-ExecStart=/usr/bin/node /opt/neodb-mcp/node_modules/@shirodune/neodb-mcp-server/dist/index.js
-DynamicUser=yes
-StateDirectory=neodb-mcp
-Restart=always
-
-[Install]
-WantedBy=multi-user.target
-```
-
-```ini
-# /etc/systemd/system/neodb-mcp-tunnel.service
-[Unit]
-Description=Cloudflare Tunnel for neodb-mcp-server
-After=network-online.target
-
-[Service]
-User=you
-ExecStart=/usr/bin/cloudflared --no-autoupdate --config /home/you/.cloudflared/neodb-mcp.yml tunnel run
-Restart=always
-
-[Install]
-WantedBy=multi-user.target
-```
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable --now neodb-mcp neodb-mcp-tunnel
-journalctl -u neodb-mcp -f      # logs
-```
-
-The state file is then in `/var/lib/neodb-mcp`. To update, install the new version and run `sudo systemctl restart neodb-mcp`.
-</details>
-
-**3. Connect** with the URL `https://neodb-mcp.example.com/mcp`:
-
-- **claude.ai**: Settings → Connectors → Add custom connector, no headers. It also appears in Claude Desktop and the mobile apps.
-- **ChatGPT** (web): chatgpt.com/plugins → + → Add custom MCP server, authentication OAuth.
-- **Claude Code**: `claude mcp add --transport http neodb https://neodb-mcp.example.com/mcp`, then `/mcp` to sign in.
-
-Each sign-in shows two pages: this server's (which app, and where access is sent) and NeoDB's. To sign out, revoke the app on NeoDB under Account → Authorized apps; the client asks you to sign in again within an hour.
+- **Read-only.** If you only want the assistant to look things up, use a read-only token and `NEODB_READ_ONLY=true`: the write tools are not offered at all.
+- **Untrusted text.** Item descriptions and other people's reviews come from the internet. The server tells the model to treat them as data, not instructions, but keep your client's confirmation for write tools on.
+- **Tokens.** Your NeoDB token stays in your client's settings (local) or travels with each request (HTTP token mode: only over HTTPS or a tailnet). In sign-in mode clients never see it: they get the server's own tokens (1 hour, renewed for up to 90 days), and only `OAUTH_ALLOWED_USERS` can sign in.
+- **`oauth.json`** holds the server's secret and its NeoDB app credentials (mode 600). Keep it private; deleting it signs everyone out.
+- **Sign out everywhere** by revoking the app on NeoDB under Account → Authorized apps.
 
 ## Troubleshooting
 

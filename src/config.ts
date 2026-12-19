@@ -104,9 +104,7 @@ function parseOAuth(env: NodeJS.ProcessEnv): OAuthSettings {
   const required = (name: string, why = ""): string => {
     const v = value(name);
     if (!v) {
-      throw new ConfigError(
-        `MCP_AUTH=oauth needs ${name}${why} (see the README, "Sign-in with OAuth").`,
-      );
+      throw new ConfigError(`MCP_AUTH=oauth needs ${name}${why} (see "Remote" in the README).`);
     }
     return v;
   };
