@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.55** (2026-12-18) — v0.8.0 released (M12, simpler OAuth setup). Next: see the §6 backlog.
+> Status: **v1.56** (2026-12-19) — v0.8.0 released. M13 (CI hardening) drafted for approval.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -503,6 +503,32 @@ Decisions:
 
 Not now (research): a Cloudflare Workers "Deploy" button, which our stateless design would allow on the free plan without KV, but it adds a second runtime; Docker (shelved); a built-in quick tunnel, whose hostname changes on every run and which Cloudflare calls testing-only.
 
+### M13 — CI hardening (no release)
+
+Why: a review of `ci.yml` and `release.yml` against GitHub's security hardening guide, Claude Code's cloud docs and common workflow audits (zizmor), 2026-12-19.
+
+Already in place: read-only default permissions, with `id-token: write` only in the release job; npm trusted publishing (no npm token, provenance) plus the maintainer's 2FA approval; no dependency cache in release builds; `--frozen-lockfile`; `mcp-publisher` verified with cosign, whose installer is pinned to a commit; the tag checked against the version; Node 24 and 26 in CI; secret scanning with push protection.
+
+Gaps found (repo state checked that day):
+
+1. `actions/checkout@v5`, `actions/setup-node@v5` and `pnpm/action-setup@v4` are pinned to movable tags, in a job that can mint OIDC tokens. Newer majors exist (checkout v7, setup-node v7, action-setup v6).
+2. Dependabot alerts and security updates are off, and nothing would update pinned commits.
+3. `actions/checkout` keeps the GitHub token in `.git/config` by default.
+4. `main` has no protection, and Claude Code cloud sessions can push to any branch (their docs advise rulesets).
+5. The CI job has no timeout (GitHub's default is 6 hours).
+
+Changes:
+
+1. Pin all three actions to full commit SHAs with the version in a comment. Move to their newest majors after reading the release notes for breaking changes.
+2. Turn on Dependabot alerts and security updates (repository settings). Add `.github/dependabot.yml` for `github-actions` only, monthly, grouped into one pull request.
+3. `persist-credentials: false` on every checkout.
+4. A repository ruleset on `main` that blocks force pushes and deletion. Pull requests are not required, so direct pushes still work.
+5. `timeout-minutes: 10` on the CI job.
+
+Not now: CodeQL, OpenSSF Scorecard and a GitHub environment gate on the release job. The npm 2FA approval is already a manual gate, and they add upkeep a one-person project does not need.
+
+Verify: CI passes on the change; `zizmor` (offline) reports no high findings; `gh api repos/<repo>/rules/branches/main` lists the `non_fast_forward` and `deletion` rules; a dry run of `release.yml` is not possible without a release, so the next release is watched as usual.
+
 ### Backlog (not scheduled)
 
 - MCPB bundle (Claude Desktop only; no directory listing, D30). Prompts/skills on demand (D29).
@@ -605,7 +631,8 @@ neodb-mcp-server/
 11. M10 — ChatGPT sign-in fix (§6) + tests; tag `v0.7.2`. ✅ 2026-12-18
 12. M11 — fixes from the outside code review (§6); tag `v0.7.3`. ✅ 2026-12-18
 13. M12 — simpler OAuth setup (§6); tag `v0.8.0`. ✅ 2026-12-18
-14. Later — see the §6 backlog.
+14. M13 — CI hardening (§6); no release.
+15. Later — see the §6 backlog.
 
 ## 12. Open questions
 
@@ -674,3 +701,4 @@ neodb-mcp-server/
 - 2026-12-18 — v1.53 README OAuth steps simplified (maintainer: KISS): tunnel, then start (terminal, or systemd in a collapsed section), then connect. No separate trial run, so the app is registered once.
 - 2026-12-19 — v1.54 README reviewed against large MCP servers (GitHub, Playwright, Context7, Grafana, Supabase, Notion). Changes: local and remote use split; the long remote setup moved to `docs/remote.md` (as GitHub and Grafana keep deployment guides in docs); the configuration table lists every variable; a Security section added (read-only, untrusted text, tokens, `oauth.json`). The systemd example now uses user services: no root except `loginctl enable-linger`, and it works with Node from nvm (`DynamicUser` could not read it). Unit syntax checked with `systemd-analyze --user verify`, not run.
 - 2026-12-19 — v1.55 AGENTS.md gains the working rules so far kept only in a local agent memory (research first, approvals, dev-only role, live-test and release checks, cloud-session notes); `CLAUDE.md` imports it, since Claude Code on the web documents reading CLAUDE.md.
+- 2026-12-19 — v1.56 M13 drafted: pin actions to commits, Dependabot for actions, no persisted checkout credentials, a ruleset protecting `main`, a CI timeout.
