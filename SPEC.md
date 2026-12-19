@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.57** (2026-12-19) — v0.8.0 released. M13 (CI hardening) approved; in progress.
+> Status: **v1.58** (2026-12-19) — v0.8.0 released; M13 (CI hardening) done. Next: see the §6 backlog.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -633,7 +633,7 @@ neodb-mcp-server/
 11. M10 — ChatGPT sign-in fix (§6) + tests; tag `v0.7.2`. ✅ 2026-12-18
 12. M11 — fixes from the outside code review (§6); tag `v0.7.3`. ✅ 2026-12-18
 13. M12 — simpler OAuth setup (§6); tag `v0.8.0`. ✅ 2026-12-18
-14. M13 — CI hardening (§6); no release.
+14. M13 — CI hardening (§6); no release. ✅ 2026-12-19
 15. Later — see the §6 backlog.
 
 ## 12. Open questions
@@ -705,3 +705,4 @@ neodb-mcp-server/
 - 2026-12-19 — v1.55 AGENTS.md gains the working rules so far kept only in a local agent memory (research first, approvals, dev-only role, live-test and release checks, cloud-session notes); `CLAUDE.md` imports it, since Claude Code on the web documents reading CLAUDE.md.
 - 2026-12-19 — v1.56 M13 drafted: pin actions to commits, Dependabot for actions, no persisted checkout credentials, a ruleset protecting `main`, a CI timeout.
 - 2026-12-19 — v1.57 M13 approved by the maintainer. A sixth gap found while reading the release notes: the release job restored CI's pnpm cache through setup-node's automatic caching; fixed with `package-manager-cache: false`.
+- 2026-12-19 — v1.58 M13 done. `zizmor --offline`: 9 findings before (7 high: unpinned actions, cache poisoning in the release job), none after; 4 low or informational left (job names, concurrency). CI passed on the newest pinned majors. Dependabot alerts and security updates on (no open alerts). Ruleset "Protect main" active: `rules/branches/main` lists `deletion` and `non_fast_forward`. The release job is checked at the next release.
