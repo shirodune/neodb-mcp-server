@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.63** (2026-12-19) — v0.8.0 released; M14 implemented as 0.8.1; M15 (release from a commit on `main`) implemented, first used for v0.8.1.
+> Status: **v1.64** (2026-12-19) — v0.8.1 released; M14 and M15 done. Next: see the §6 backlog.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -702,8 +702,8 @@ neodb-mcp-server/
 12. M11 — fixes from the outside code review (§6); tag `v0.7.3`. ✅ 2026-12-18
 13. M12 — simpler OAuth setup (§6); tag `v0.8.0`. ✅ 2026-12-18
 14. M13 — CI hardening (§6); no release. ✅ 2026-12-19
-15. M14 — fixes from a usage report (§6) + tests; tag `v0.8.1`.
-16. M15 — release from a commit on `main` (§6); first used for `v0.8.1`.
+15. M14 — fixes from a usage report (§6) + tests; tag `v0.8.1`. ✅ 2026-12-19
+16. M15 — release from a commit on `main` (§6); first used for `v0.8.1`. ✅ 2026-12-19
 17. Later — see the §6 backlog.
 
 ## 12. Open questions
@@ -781,3 +781,4 @@ neodb-mcp-server/
 - 2026-12-19 — v1.61 M15 drafted: a cloud session cannot create GitHub Releases (proxy 403; same in anthropics/claude-code #104232 and #113195, no answer from Anthropic), so a `Release X.Y.Z` commit on `main` makes `release.yml` create the tag and release with `GITHUB_TOKEN`, then publish as before. D34 open.
 - 2026-12-19 — v1.62 D34 approved and M15 implemented: `release.yml` runs on pushes to `main`; a `release` job (`contents: write`, no dependencies) creates the tag and release for a `Release X.Y.Z` commit, and `publish` (unchanged steps) checks out that tag. The release step was run locally against a scratch repository with a stub `gh`: other commits are skipped; a title that does not match the version, a body with only trailers, and an unreachable remote fail; an existing tag is skipped; trailers are left out of the notes. `zizmor --offline` and actionlint 1.7.12 report nothing (zizmor first flagged an empty expression in a script comment, which GitHub would have evaluated; removed). AGENTS.md: releases only through a `Release` commit; cloud-session limits.
 - 2026-12-19 — v1.63 Live check of 0.8.1 from a cloud session, with a token the environment's network proxy adds to requests to neodb.social (the session never sees it): `pnpm smoke` passed over stdio and HTTP, and `neodb_get_marks` returned progress for the account's 3 marks on the progress shelf, matching `neodb_list_shelf`. The smoke script passes only a minimal environment to the server, so this run used a temporary copy that also passed the proxy variables. Release 0.8.1 is the first release through M15.
+- 2026-12-19 — v1.64 v0.8.1 released through M15: pushing the M15 commit to `main` ran `release.yml`, whose `release` job skipped ("Not a release commit"). The `Release 0.8.1` commit then made it create the tag and GitHub Release (author `github-actions[bot]`, notes from the commit body without trailers). `publish` staged npm, the maintainer approved, and it published to the MCP Registry. Checks: npm `latest` is 0.8.1 with SLSA provenance; the MCP Registry marks 0.8.1 latest and active; the package installed from npm passes `pnpm smoke` over stdio and HTTP (run from a cloud session as in v1.63). M14 and M15 done.
