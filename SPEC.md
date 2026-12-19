@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.54** (2026-12-18) — v0.8.0 released (M12, simpler OAuth setup). Next: see the §6 backlog.
+> Status: **v1.55** (2026-12-18) — v0.8.0 released (M12, simpler OAuth setup). Next: see the §6 backlog.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -561,7 +561,7 @@ Not used: GitHub Packages (requires auth even to install), `npx github:user/repo
 
 ```
 neodb-mcp-server/
-├── SPEC.md / README.md / AGENTS.md / LICENSE
+├── SPEC.md / README.md / AGENTS.md / CLAUDE.md (imports AGENTS.md) / LICENSE
 ├── docs/remote.md      # remote setup: tunnel, services, clients, HTTP token mode
 ├── package.json / server.json (MCP Registry) / tsconfig.json / tsconfig.build.json / biome.json / vitest.config.ts
 ├── .github/workflows/  # ci.yml (lint, typecheck, test, build), release.yml (npm + MCP Registry)
@@ -673,3 +673,4 @@ neodb-mcp-server/
 - 2026-12-18 — v1.52 README OAuth section rewritten as complete steps (maintainer asked): what you need, creating a Cloudflare Tunnel with an explicit `--config` (commands as run in the live tests), trying it, connecting from claude.ai, ChatGPT and Claude Code, and systemd units for the server and the tunnel. Docs only, no release.
 - 2026-12-18 — v1.53 README OAuth steps simplified (maintainer: KISS): tunnel, then start (terminal, or systemd in a collapsed section), then connect. No separate trial run, so the app is registered once.
 - 2026-12-19 — v1.54 README reviewed against large MCP servers (GitHub, Playwright, Context7, Grafana, Supabase, Notion). Changes: local and remote use split; the long remote setup moved to `docs/remote.md` (as GitHub and Grafana keep deployment guides in docs); the configuration table lists every variable; a Security section added (read-only, untrusted text, tokens, `oauth.json`). The systemd example now uses user services: no root except `loginctl enable-linger`, and it works with Node from nvm (`DynamicUser` could not read it). Unit syntax checked with `systemd-analyze --user verify`, not run.
+- 2026-12-19 — v1.55 AGENTS.md gains the working rules so far kept only in a local agent memory (research first, approvals, dev-only role, live-test and release checks, cloud-session notes); `CLAUDE.md` imports it, since Claude Code on the web documents reading CLAUDE.md.
