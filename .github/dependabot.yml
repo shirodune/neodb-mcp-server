@@ -1,0 +1,12 @@
+# Keeps the commit-pinned GitHub Actions current (SPEC §6 M13).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

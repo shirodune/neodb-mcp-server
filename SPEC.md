@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.56** (2026-12-19) — v0.8.0 released. M13 (CI hardening) drafted for approval.
+> Status: **v1.57** (2026-12-19) — v0.8.0 released. M13 (CI hardening) approved; in progress.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -516,14 +516,16 @@ Gaps found (repo state checked that day):
 3. `actions/checkout` keeps the GitHub token in `.git/config` by default.
 4. `main` has no protection, and Claude Code cloud sessions can push to any branch (their docs advise rulesets).
 5. The CI job has no timeout (GitHub's default is 6 hours).
+6. **The release job does use a dependency cache**, despite its comment: `actions/setup-node` v5 caches automatically when `package.json` has `packageManager`, and the v0.8.0 run restored the ~62 MB pnpm cache CI had saved. setup-node v6 limits automatic caching to npm.
 
 Changes:
 
-1. Pin all three actions to full commit SHAs with the version in a comment. Move to their newest majors after reading the release notes for breaking changes.
-2. Turn on Dependabot alerts and security updates (repository settings). Add `.github/dependabot.yml` for `github-actions` only, monthly, grouped into one pull request.
+1. Pin all three actions to full commit SHAs with the version in a comment. Move to their newest majors (release notes read 2026-12-19: checkout v6 keeps credentials in a separate file, setup-node v6 limits automatic caching to npm, action-setup v6.1 supports pnpm 12; nothing else affects us).
+2. Turn on Dependabot alerts and security updates (repository settings). Add `.github/dependabot.yml` for `github-actions` only, monthly, grouped into one pull request, with a 7-day cooldown so brand-new releases wait a week.
 3. `persist-credentials: false` on every checkout.
 4. A repository ruleset on `main` that blocks force pushes and deletion. Pull requests are not required, so direct pushes still work.
 5. `timeout-minutes: 10` on the CI job.
+6. `package-manager-cache: false` in the release job, so it stays cache-free whatever setup-node's defaults become.
 
 Not now: CodeQL, OpenSSF Scorecard and a GitHub environment gate on the release job. The npm 2FA approval is already a manual gate, and they add upkeep a one-person project does not need.
 
@@ -702,3 +704,4 @@ neodb-mcp-server/
 - 2026-12-19 — v1.54 README reviewed against large MCP servers (GitHub, Playwright, Context7, Grafana, Supabase, Notion). Changes: local and remote use split; the long remote setup moved to `docs/remote.md` (as GitHub and Grafana keep deployment guides in docs); the configuration table lists every variable; a Security section added (read-only, untrusted text, tokens, `oauth.json`). The systemd example now uses user services: no root except `loginctl enable-linger`, and it works with Node from nvm (`DynamicUser` could not read it). Unit syntax checked with `systemd-analyze --user verify`, not run.
 - 2026-12-19 — v1.55 AGENTS.md gains the working rules so far kept only in a local agent memory (research first, approvals, dev-only role, live-test and release checks, cloud-session notes); `CLAUDE.md` imports it, since Claude Code on the web documents reading CLAUDE.md.
 - 2026-12-19 — v1.56 M13 drafted: pin actions to commits, Dependabot for actions, no persisted checkout credentials, a ruleset protecting `main`, a CI timeout.
+- 2026-12-19 — v1.57 M13 approved by the maintainer. A sixth gap found while reading the release notes: the release job restored CI's pnpm cache through setup-node's automatic caching; fixed with `package-manager-cache: false`.
