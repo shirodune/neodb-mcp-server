@@ -1,0 +1,311 @@
+{
+  "id": "https://neodb.social/tv/5QjxyOiGAJX5gpzpEmv72U",
+  "type": "TVShow",
+  "uuid": "5QjxyOiGAJX5gpzpEmv72U",
+  "url": "/tv/5QjxyOiGAJX5gpzpEmv72U",
+  "api_url": "/api/tv/5QjxyOiGAJX5gpzpEmv72U",
+  "category": "tv",
+  "parent_uuid": null,
+  "display_title": "Breaking Bad",
+  "external_resources": [
+    {
+      "url": "https://www.wikidata.org/wiki/Q1079"
+    },
+    {
+      "url": "https://bridge.neodb.net/catalog/tv_show/tmdbId-1396"
+    },
+    {
+      "url": "https://www.themoviedb.org/tv/1396"
+    },
+    {
+      "url": "https://dev.moviebuff.social/tv/show/7/"
+    },
+    {
+      "url": "https://thetvdb.com/dereferrer/series/81189"
+    },
+    {
+      "url": "https://www.imdb.com/title/tt0903747/"
+    }
+  ],
+  "credits": [
+    {
+      "role": "actor",
+      "name": "Bryan Cranston",
+      "character_name": "",
+      "person_url": "/api/people/4JPZP9KHvgrf3rtghUbde9"
+    },
+    {
+      "role": "actor",
+      "name": "Aaron Paul",
+      "character_name": "",
+      "person_url": "/api/people/58fcSyOj9C79l97kSACdT9"
+    },
+    {
+      "role": "actor",
+      "name": "Anna Gunn",
+      "character_name": "",
+      "person_url": "/api/people/5AQghWKHhKn2O9pP7Mq0Vi"
+    },
+    {
+      "role": "actor",
+      "name": "RJ Mitte",
+      "character_name": "",
+      "person_url": "/api/people/6Oqao0FWwgfdyzBXydTXVV"
+    },
+    {
+      "role": "actor",
+      "name": "Dean Norris",
+      "character_name": "",
+      "person_url": "/api/people/6Ny0Ojq5PTjkTAFhCzajum"
+    },
+    {
+      "role": "actor",
+      "name": "贝特西·布蘭特",
+      "character_name": "",
+      "person_url": null
+    },
+    {
+      "role": "actor",
+      "name": "Bob Odenkirk",
+      "character_name": "",
+      "person_url": "/api/people/02yaV9mNZLkw5PDmxghuoo"
+    },
+    {
+      "role": "actor",
+      "name": "Jonathan Banks",
+      "character_name": "",
+      "person_url": "/api/people/0TGDr4NFV9Qqv8zanhJe5I"
+    },
+    {
+      "role": "director",
+      "name": "Vince Gilligan",
+      "character_name": "",
+      "person_url": "/api/people/1WVYeB6BpLEA3Ui03SVRQ6"
+    }
+  ],
+  "title": "Breaking Bad",
+  "description": "Walter White, a New Mexico chemistry teacher, is diagnosed with Stage III cancer and given a prognosis of only two years left to live. He becomes filled with a sense of fearlessness and an unrelenting desire to secure his family's financial future at any cost as he enters the dangerous world of drugs and crime.",
+  "localized_title": [
+    {
+      "lang": "ko",
+      "text": "브레이킹 배드"
+    },
+    {
+      "lang": "ja",
+      "text": "ブレイキング・バッド"
+    },
+    {
+      "lang": "pt",
+      "text": "Ruptura Total"
+    },
+    {
+      "lang": "de",
+      "text": "Breaking Bad"
+    },
+    {
+      "lang": "fr",
+      "text": "Breaking Bad"
+    },
+    {
+      "lang": "es",
+      "text": "Breaking Bad"
+    },
+    {
+      "lang": "en",
+      "text": "Breaking Bad"
+    },
+    {
+      "lang": "zh-hk",
+      "text": "絕命毒師"
+    },
+    {
+      "lang": "zh-tw",
+      "text": "絕命毒師"
+    },
+    {
+      "lang": "zh-cn",
+      "text": "绝命毒师"
+    },
+    {
+      "lang": "zh",
+      "text": "絕命毒師"
+    },
+    {
+      "lang": "zh-hans",
+      "text": "绝命毒师"
+    },
+    {
+      "lang": "zh-hant",
+      "text": "絕命毒師"
+    },
+    {
+      "lang": "zh-sg",
+      "text": "絕命毒師"
+    },
+    {
+      "lang": "zh-mo",
+      "text": "絕命毒師"
+    },
+    {
+      "lang": "zh-my",
+      "text": "絕命毒師"
+    },
+    {
+      "lang": "pt",
+      "text": "Breaking Bad"
+    },
+    {
+      "lang": "pt",
+      "text": "Breaking Bad: Ruptura Total"
+    },
+    {
+      "lang": "pt-br",
+      "text": "Breaking Bad"
+    }
+  ],
+  "localized_description": [
+    {
+      "lang": "ko",
+      "text": "2008년 1월 AMC에서 방영을 시작한 범죄 스릴러. Breaking Bad는 막가기를 뜻하는 미국 남부 지방의 속어이다. 한때 노벨화학상까지 바라 볼 정도로 뛰어난 과학자였던 고등학교 화학 교사 월터 화이트는 자신의 50세 생일 날에 폐암 3기 진단을 받는다. 어느 날 동서와 함께 마약 단속 현장을 참관한 그는 현장에서 달아나는 옛 제자 제시를 발견한다. 뇌성마비에 걸린 고등학생 아들과 임신한 아내를 위해 제시에게 동업을 제의한 월터는 자신의 화학지식을 이용해 전례없는 고순도 고품질의 메스암페타민을 제조한다."
+    },
+    {
+      "lang": "ja",
+      "text": "主人公のウォルターは冴えない高校の化学教師だが、自身が末期がんに冒されていることを知った後、新しい人生に目覚める。かつては成功を嘱望される化学者だったウォルターだが、今はやる気のない高校生に授業を行うかたわら、洗車のアルバイトをして家計を助ける身。妻のスカイラーは、eBayでの売買でほどほどの稼ぎを得ていた。息子のウォルター・ジュニアは17才。意志の強い若者だったが、脳性まひに苦しんでいた。家族に残せるものがほとんどないことに気がついたウォルターは、新しい人生の目的に目覚め、愛する家族に財産を残すため犯罪に手を染めていく。"
+    },
+    {
+      "lang": "pt",
+      "text": "Um professor do secundário com cancro do pulmão terminal junta-se a um ex-aluno para fabricar e vender metanfetaminas como forma de garantir o futuro da sua família."
+    },
+    {
+      "lang": "de",
+      "text": "Walter White ist ein schlafwandelnd durchs Leben gehender Highschool Chemielehrer. An seinem 50. Geburtstag wird bei ihm Krebs im Endstadium diagnostiziert. Um die finanzielle Zukunft für seine schwangere Frau und seinen behinderten Sohn zu sichern und weil er an der Schwelle des Todes nichts mehr zu verlieren hat, beschließt er seine Fähigkeiten als Chemiker gewinnbringend einzusetzen. Gemeinsam mit seinem ehemaligen Schüler Jesse Pinkman beginnt er Methamphetamin zu kochen."
+    },
+    {
+      "lang": "fr",
+      "text": "Walter White, professeur de chimie dans un lycée d'Albuquerque au Nouveau-Mexique, est atteint d'un cancer pulmonaire en phase terminale. Il s'associe à Jesse Pinkman, un ancien élève, cancre, toxicomane et dealer, afin d'assurer l'avenir financier de sa famille après son décès. L'improbable duo va alors synthétiser et commercialiser la plus pure méthamphétamine en cristaux jamais vue dans les Amériques."
+    },
+    {
+      "lang": "es",
+      "text": "Tras cumplir 50 años, Walter White (Bryan Cranston), un profesor de química de un instituto de Albuquerque, Nuevo México, se entera de que tiene un cáncer de pulmón incurable. Casado con Skyler (Anna Gunn) y con un hijo discapacitado (RJ Mitte), la brutal noticia lo impulsa a dar un drástico cambio a su vida: decide, con la ayuda de un antiguo alumno (Aaron Paul), fabricar anfetaminas y ponerlas a la venta. Lo que pretende es liberar a su familia de problemas económicos cuando se produzca el fatal desenlace."
+    },
+    {
+      "lang": "en",
+      "text": "Walter White, a New Mexico chemistry teacher, is diagnosed with Stage III cancer and given a prognosis of only two years left to live. He becomes filled with a sense of fearlessness and an unrelenting desire to secure his family's financial future at any cost as he enters the dangerous world of drugs and crime."
+    },
+    {
+      "lang": "zh-hk",
+      "text": "該劇講述了一比特普通的高中化學老師在得知自己身患絕症之後，為了給家人留下財產，而利用自己超凡的化學知識製造毒品，並成為世界頂級毒王的傳奇犯罪故事。"
+    },
+    {
+      "lang": "zh-tw",
+      "text": "一名即將死於癌症的高中化學老師與他過去的學生一起合作，透過製造及販賣冰毒保障他家人的未來。"
+    },
+    {
+      "lang": "zh-cn",
+      "text": "新墨西哥州的高中化学老师沃尔特·H·怀特是拮据家庭的唯一经济来源。他大半生安分守己，兢兢业业，却在50岁生日之际突然得知自己罹患肺癌晚期的噩耗，原本便不甚顺意的人生顿时雪上加霜。为了保障怀孕的妻子斯凯勒和残疾的儿子小沃特能在自己死后衣食无忧，沃尔特决意铤而走险。他主动找到曾经的学生、而今的毒贩小混混杰西·平克曼谈合作，并运用娴熟高超的化学技术提炼出高纯度冰毒交给后者贩售。孰料事态的发展却在平克曼带回毒品供销商疯狂小八及其表弟后急转直下，沃尔特的人生也由此彻底步向失控。他被迫开始了教书与制毒的双重生活，逐渐坠落至万劫不复的深渊。"
+    },
+    {
+      "lang": "en",
+      "text": "A chemistry teacher diagnosed with inoperable lung cancer turns to manufacturing and selling methamphetamine with a former student to secure his family's future."
+    },
+    {
+      "lang": "ja",
+      "text": "家族に金を残したい―。ガンで余命宣告された冴えない高校の化学教師が、元教え子と組みドラッグ精製と売買に手を染める。"
+    },
+    {
+      "lang": "en",
+      "text": "When Walter White, a chemistry teacher, is diagnosed with Stage III cancer and given a prognosis of two years left to live, he chooses to enter a dangerous world of drugs and crime with the intent to secure his family's financial security."
+    },
+    {
+      "lang": "de",
+      "text": "Walter White ist ein schlafwandelnd durchs Leben gehender Highschool Chemielehrer. An seinem 50sten Geburtstag wird bei ihm Krebs im Endstadium diagnostiziert. Um die finanzielle Zukunft für seine schwangere Frau und seinen behinderten Sohn zu sichern, und weil er an der Schwelle des Todes nichts mehr zu verlieren hat, beschließt er seine Fähigkeiten als Chemiker gewinnbringend einzusetzen. Gemeinsam mit seinem ehemaligen Schüler Jesse Pinkman beginnt er Methamphetamin zu kochen."
+    },
+    {
+      "lang": "fr",
+      "text": "La vie de Walter White, professeur de chimie dans un lycée, est bouleversée lorsqu'il apprend qu'il est atteint d'un cancer en phase terminale. Une nouvelle qui le sort de la torpeur de son quotidien et l'amène à prendre des mesures radicales pour anticiper l'avenir de sa famille."
+    },
+    {
+      "lang": "zh-tw",
+      "text": "《絕命毒師》（英語：Breaking Bad）是一部美國電視連續劇，由文斯·吉利根（Vince Gilligan）創作和製作[1]。本劇由美國及加拿大地區的有線電視頻道AMC原創和播映。最初首播於2008年1月20日，檔期處於夏季劇時段，至2013年9月29日播出大結局（第五季第16集），共播出五季62集。第五季，亦是本劇的最後一季，共16集，於2012年前半年開始製作[2]，分二為上下半季播放，下半季首播日期為2013年8月11日。\r\n絕命毒師的主要拍攝點為美國新墨西哥州阿布奎基（Albuquerque, New Mexico），講述高中化學教師瓦特·懷特（Walter White）的犯罪故事。他患上了末期肺癌，加上事業不如意，在化學的天份才能無法發揮之下而人生陷入低谷，絕望的他協同曾受教於他的傑西·平克曼（Jesse Pinkman）製作及販賣冰毒，希望在他死後留下金錢解決他家庭面對的迫切財務危機。\r\n該劇贏得黃金時段艾美獎十個獎項，包括主演布萊恩·科蘭斯頓（沃爾特·懷特）蟬聯三次最佳男主演，兩次最佳配角——亞倫·保爾（傑西·平克曼）最佳女配角，安娜·岡（斯凱勒）。 2013年9月，在歷經兩度提名卻鎩羽而歸後，《絕命毒師》終於贏得第65屆艾美獎最佳劇集獎項。"
+    },
+    {
+      "lang": "pt-br",
+      "text": "O drama \"Breaking Bad\" narra a história de Walter White (Bryan Cranston), um humilde professor de química que vê sua vida se transformar quando descobre ser portador de um câncer terminal. Com um passado brilhante como pesquisador, Walter amarga agora uma terrível situação financeira trabalhando como professor em uma escola de ensino médio. Com seu modesto salário sustenta a esposa Skyler (Anna Gunn) e seu filho Walter Jr. (RJ Mitte), que sofre de paralisia cerebral. Walter fica desesperado ao perceber que sua família irá passar necessidades após sua morte e decide que fará qualquer coisa para que eles não sofram com a falta de dinheiro. Impulsionado pelo medo e por desejo de oferecer dignidade à Skyler e Jr. ele começa a usar suas habilidades em química a favor do crime, montando um laboratório de drogas para financiar seus anseios. Com uma trama intensa e emocionante a série mostra que nesse enredo não existem vilões nem mocinhos."
+    },
+    {
+      "lang": "zh",
+      "text": "美國電視劇系列(2008-2013)"
+    },
+    {
+      "lang": "zh-hans",
+      "text": "美国电视连续剧"
+    },
+    {
+      "lang": "es",
+      "text": "serie de televisión estadounidense"
+    },
+    {
+      "lang": "fr",
+      "text": "série télévisée dramatique américaine (2008–2013)"
+    },
+    {
+      "lang": "de",
+      "text": "US-amerikanische Fernsehserie (2008–2013)"
+    },
+    {
+      "lang": "pt",
+      "text": "série de televisão norte-americana"
+    },
+    {
+      "lang": "ko",
+      "text": "미국 텔레비전 시리즈"
+    }
+  ],
+  "cover_image_url": "https://neodb.social/m/item/fedi/2026/07/27/a812d3ce-a45d-4e10-ad21-e0065afe2066.jpg",
+  "rating": 9.2,
+  "rating_count": 4525,
+  "rating_distribution": [0, 0, 5, 28, 67],
+  "tags": ["2008", "欧美", "犯罪", "电视剧", "美剧", "美国", "这就是人类啊", "高分电视剧", "黑帮"],
+  "brief": "Walter White, a New Mexico chemistry teacher, is diagnosed with Stage III cancer and given a prognosis of only two years left to live. He becomes filled with a sense of fearlessness and an unrelenting desire to secure his family's financial future at any cost as he enters the dangerous world of drugs and crime.",
+  "season_count": 5,
+  "orig_title": "Breaking Bad",
+  "director": ["Vince Gilligan"],
+  "playwright": [],
+  "actor": [
+    "Bryan Cranston",
+    "Aaron Paul",
+    "Anna Gunn",
+    "RJ Mitte",
+    "Dean Norris",
+    "贝特西·布蘭特",
+    "Bob Odenkirk",
+    "Jonathan Banks"
+  ],
+  "producer": [],
+  "genre": ["drama", "crime"],
+  "language": ["en", "de", "es"],
+  "origin_country": ["US"],
+  "release_date": "2008-01-20",
+  "year": 2008,
+  "official_site": "https://www.amc.com/shows/breaking-bad",
+  "site": "https://www.amc.com/shows/breaking-bad",
+  "length": null,
+  "duration": null,
+  "episode_count": 62,
+  "season_uuids": [
+    "643sJVpZEpQGT7BIzmnM00",
+    "1mXAyR60koQYq5kCM31SjN",
+    "0hf3Ri6zjTS8KKMwNrVZx7",
+    "3AcEhHBoS9vyZABHQsCAb6",
+    "6UCSSRLU5Qdd9MmH8sIFqz",
+    "2pctBXAnE1l4zdZJLtpxW4"
+  ],
+  "area": ["US"],
+  "showtime": [
+    {
+      "time": "2008-01-20",
+      "region": ""
+    }
+  ],
+  "imdb": "tt0903747"
+}

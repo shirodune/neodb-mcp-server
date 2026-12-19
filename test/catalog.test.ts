@@ -4,6 +4,7 @@ import book from "./fixtures/item_book.json" with { type: "json" };
 import game from "./fixtures/item_game.json" with { type: "json" };
 import movie from "./fixtures/item_movie.json" with { type: "json" };
 import tvseason from "./fixtures/item_tvseason.json" with { type: "json" };
+import tvshow from "./fixtures/item_tvshow.json" with { type: "json" };
 import searchBook from "./fixtures/search_book.json" with { type: "json" };
 import { BASE_URL, connect, resultJson, stubFetch } from "./helpers.ts";
 
@@ -79,7 +80,32 @@ describe("neodb_get_item", () => {
   });
 
   it.each([
-    ["TV season", tvseason, { year: 2008, details: { season_number: 1, episode_count: 7 } }],
+    [
+      "TV season",
+      tvseason,
+      {
+        year: 2008,
+        details: { season_number: 1, episode_count: 7, show_uuid: "5QjxyOiGAJX5gpzpEmv72U" },
+      },
+    ],
+    [
+      "TV show",
+      tvshow,
+      {
+        type: "TVShow",
+        details: {
+          imdb: "tt0903747",
+          season_uuids: [
+            "643sJVpZEpQGT7BIzmnM00",
+            "1mXAyR60koQYq5kCM31SjN",
+            "0hf3Ri6zjTS8KKMwNrVZx7",
+            "3AcEhHBoS9vyZABHQsCAb6",
+            "6UCSSRLU5Qdd9MmH8sIFqz",
+            "2pctBXAnE1l4zdZJLtpxW4",
+          ],
+        },
+      },
+    ],
     [
       "game",
       game,
@@ -109,6 +135,59 @@ describe("neodb_get_item", () => {
     });
     expect(calls).toHaveLength(2);
     expect(resultJson(result)).toMatchObject({ uuid: "2rFzXaThldylZrWVMG0TcS" });
+  });
+
+  it("keeps polling through 429 while NeoDB holds the URL during an import (SPEC §6 M14)", async () => {
+    let n = 0;
+    const { fetch, calls } = stubFetch({
+      "GET /api/catalog/fetch": () =>
+        ++n === 1
+          ? Response.json({ message: "Fetch in progress" }, { status: 202 })
+          : n === 2
+            ? Response.json({ message: "Try again later" }, { status: 429 })
+            : movie,
+    });
+    const client = await connect(fetch, FAST_IMPORT);
+    const result = await client.callTool({
+      name: "neodb_get_item",
+      arguments: { ref: "https://www.imdb.com/title/tt2543164/" },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(calls).toHaveLength(3);
+    expect(resultJson(result)).toMatchObject({ uuid: "2rFzXaThldylZrWVMG0TcS" });
+  });
+
+  it("returns pending, not a rate-limit error, when every attempt answers 429", async () => {
+    const { fetch, calls } = stubFetch({
+      "GET /api/catalog/fetch": () =>
+        Response.json({ message: "Try again later" }, { status: 429 }),
+    });
+    const client = await connect(fetch, FAST_IMPORT);
+    const result = await client.callTool({
+      name: "neodb_get_item",
+      arguments: { ref: "https://www.imdb.com/title/tt0000003/" },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(calls).toHaveLength(4);
+    expect(resultJson(result)).toMatchObject({
+      status: "pending",
+      message: expect.stringMatching(/5 minutes.*TMDB or Douban/),
+    });
+  });
+
+  // A book edition's parent_uuid is its work, not a show.
+  it.each([
+    ["movie", movie],
+    ["book", book],
+  ])("does not link a %s to a show or seasons", async (_name, fixture) => {
+    const client = await connect(stubFetch({ "GET /api/catalog/fetch": () => fixture }).fetch);
+    const result = await client.callTool({
+      name: "neodb_get_item",
+      arguments: { ref: "https://x.test/1" },
+    });
+    const { details } = resultJson(result) as { details: Record<string, unknown> };
+    expect(details).not.toHaveProperty("show_uuid");
+    expect(details).not.toHaveProperty("season_uuids");
   });
 
   it("returns pending with a retry hint after 4 attempts", async () => {

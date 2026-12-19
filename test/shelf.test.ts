@@ -212,6 +212,26 @@ describe("neodb_get_marks", () => {
     });
   });
 
+  it("adds progress only to marks on the progress shelf (SPEC §6 M14)", async () => {
+    const reading = { ...existingMark, shelf_type: "progress" };
+    const { fetch, calls } = stubFetch({
+      [`GET /api/me/shelf/items/${UUID},${BOOK_UUID}`]: () => [bookMark, reading],
+      [`GET ${MARK_PATH}/progress`]: () => ({ type: "page", value: "120" }),
+    });
+    const client = await connect(fetch);
+    const result = await client.callTool({
+      name: "neodb_get_marks",
+      arguments: { item_uuids: [UUID, BOOK_UUID] },
+    });
+    const { marks } = resultJson(result) as { marks: Array<Record<string, unknown>> };
+    expect(marks[0]).toMatchObject({ shelf: "progress", progress: { type: "page", value: "120" } });
+    expect(marks[1]).not.toHaveProperty("progress");
+    expect(calls.map((c) => c.url.pathname)).toEqual([
+      `/api/me/shelf/items/${UUID},${BOOK_UUID}`,
+      `${MARK_PATH}/progress`,
+    ]);
+  });
+
   it("accepts at most 20 uuids, before asking NeoDB", async () => {
     const { fetch, calls } = stubFetch({});
     const client = await connect(fetch);

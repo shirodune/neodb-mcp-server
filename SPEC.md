@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.59** (2026-12-19) — v0.8.0 released; M13 (CI hardening) done; M14 (fixes from a usage report) approved, not yet implemented.
+> Status: **v1.60** (2026-12-19) — v0.8.0 released; M14 (fixes from a usage report) implemented as 0.8.1, not yet released.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -741,3 +741,4 @@ neodb-mcp-server/
 - 2026-12-19 — v1.57 M13 approved by the maintainer. A sixth gap found while reading the release notes: the release job restored CI's pnpm cache through setup-node's automatic caching; fixed with `package-manager-cache: false`.
 - 2026-12-19 — v1.58 M13 done. `zizmor --offline`: 9 findings before (7 high: unpinned actions, cache poisoning in the release job), none after; 4 low or informational left (job names, concurrency). CI passed on the newest pinned majors. Dependabot alerts and security updates on (no open alerts). Ruleset "Protect main" active: `rules/branches/main` lists `deletion` and `non_fast_forward`. The release job is checked at the next release.
 - 2026-12-19 — v1.59 M14 from a usage report, checked against the NeoDB source and the public API: 429 during import counts as pending; show ↔ season links in `neodb_get_item`; progress in `neodb_get_marks`; descriptions on mark dates and sparse search results. Progress dates and sparse search results are upstream behavior; batch writes moved to the backlog; the IMDb format and a suspected date bug wait for examples. Approved by the maintainer.
+- 2026-12-19 — v1.60 M14 implemented: 158 unit tests (6 new, plus a real TV show fixture from the public API). Mutation check: dropping the 429 catch, not counting 429 as pending, the old pending hint, no `season_uuids`, no `show_uuid`, `show_uuid` on non-seasons (a book's work), and no or unconditional progress in `neodb_get_marks` each fail a test. Built server over stdio against neodb.social (public reads only, no token): `neodb_get_item` on Breaking Bad lists 6 `season_uuids`, and season 1 has `show_uuid`. `pnpm smoke` with the maintainer's token is still to run. Version 0.8.1.

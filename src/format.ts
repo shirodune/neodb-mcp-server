@@ -62,6 +62,8 @@ export interface ApiItem {
   genre?: string[] | null;
   tags?: string[] | null;
   external_resources?: Array<{ url?: string }> | null;
+  parent_uuid?: string | null;
+  season_uuids?: string[] | null;
   [key: string]: unknown;
 }
 
@@ -184,6 +186,9 @@ export function itemDetail(baseUrl: string, item: ApiItem) {
   const details: Record<string, unknown> = {};
   for (const field of DETAIL_FIELDS) details[field] = item[field];
   if (details.publisher === undefined) details.publisher = item.pub_house;
+  // Show ↔ season links (SPEC §6 M14); a book edition's parent is a work, which no tool takes.
+  details.season_uuids = item.season_uuids;
+  if (item.type === "TVSeason") details.show_uuid = item.parent_uuid;
   return dropEmpty({
     ...compactItem(baseUrl, item),
     description: truncate(item.description || item.brief, DESCRIPTION_LIMIT),
