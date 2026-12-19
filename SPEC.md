@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.61** (2026-12-19) — v0.8.0 released; M14 implemented as 0.8.1, not yet released; M15 (release from a commit on `main`) drafted, D34 open.
+> Status: **v1.62** (2026-12-19) — v0.8.0 released; M14 implemented as 0.8.1; M15 (release from a commit on `main`) implemented, first used for v0.8.1.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -86,7 +86,7 @@ Typical requests it should serve:
 | D14 | MVP scope = the 7 tools in §6 | [DECIDED] | Smallest set covering G1–G3; ship early, extend milestone by milestone. |
 | D20 | Planning uses milestones only: each milestone **M*n*** is one release with a fixed tool set (§6 has one subsection per milestone, §11 the list). Ideas not yet scheduled live in the §6 backlog without numbers. The earlier P2/P3/P4 labels are retired (P2 = M3). | [DECIDED] | Two numbering schemes (P for scope, M for delivery) drifted apart (P2 shipped as M3) and confused readers. |
 | D15 | Test against neodb.social with the maintainer's account | [DECIDED] | |
-| D16 | npm release: publish a GitHub Release (tag `vX.Y.Z`) → GitHub Actions stages the npm release via **trusted publishing (OIDC)** (no stored token, provenance automatic) and the maintainer approves it (D24); then publishes `server.json` to the official MCP Registry via `mcp-publisher login github-oidc` (details in M7) | [DECIDED] | Current standard (TS SDK, Supabase, Playwright, Notion). npm write tokens are being phased out for CI. |
+| D16 | npm release: a GitHub Release (tag `vX.Y.Z`; created by `release.yml` from a `Release X.Y.Z` commit on `main` since M15, D34) → GitHub Actions stages the npm release via **trusted publishing (OIDC)** (no stored token, provenance automatic) and the maintainer approves it (D24); then publishes `server.json` to the official MCP Registry via `mcp-publisher login github-oidc` (details in M7) | [DECIDED] | Current standard (TS SDK, Supabase, Playwright, Notion). npm write tokens are being phased out for CI. |
 | D17 | MVP distribution: public GitHub repo; self-deploy from source (`pnpm install && pnpm build`). Docker image + GHCR deferred (a Dockerfile and workflow were drafted in commit 83d9484 and removed until there is demand). `package.json` kept `"private": true` until npm publishing (M7) | [DECIDED] | KISS: one install path for MVP; no Docker on the dev machine to verify images. |
 
 ## 5. Configuration
@@ -562,7 +562,7 @@ Tests (offline, stub fetch): a 429 during import polling ends as pending, not an
 
 Live: `pnpm smoke` on the maintainer's machine before the release; the public reads (show, season, search) can also be checked without a token.
 
-### M15 — release from a commit on `main` (draft, no new version)
+### M15 — release from a commit on `main` (no new version)
 
 Why: Claude Code cloud sessions cannot publish a GitHub Release, so the maintainer has to create every release by hand (found 2026-12-19 while releasing v0.8.1). Facts checked that day:
 
@@ -595,7 +595,7 @@ Verify: `zizmor --offline` reports no high findings, including template injectio
 
 Decision:
 
-- D34 [OPEN] Releases start from a `Release X.Y.Z` commit on `main` instead of a hand-made GitHub Release (changes D16's trigger; D24 unchanged).
+- D34 [DECIDED] Releases start from a `Release X.Y.Z` commit on `main` instead of a hand-made GitHub Release (changes D16's trigger; D24 unchanged). Approved by the maintainer, 2026-12-19.
 
 ### Backlog (not scheduled)
 
@@ -779,3 +779,4 @@ neodb-mcp-server/
 - 2026-12-19 — v1.59 M14 from a usage report, checked against the NeoDB source and the public API: 429 during import counts as pending; show ↔ season links in `neodb_get_item`; progress in `neodb_get_marks`; descriptions on mark dates and sparse search results. Progress dates and sparse search results are upstream behavior; batch writes moved to the backlog; the IMDb format and a suspected date bug wait for examples. Approved by the maintainer.
 - 2026-12-19 — v1.60 M14 implemented: 158 unit tests (6 new, plus a real TV show fixture from the public API). Mutation check: dropping the 429 catch, not counting 429 as pending, the old pending hint, no `season_uuids`, no `show_uuid`, `show_uuid` on non-seasons (a book's work), and no or unconditional progress in `neodb_get_marks` each fail a test. Built server over stdio against neodb.social (public reads only, no token): `neodb_get_item` on Breaking Bad lists 6 `season_uuids`, and season 1 has `show_uuid`. `pnpm smoke` with the maintainer's token is still to run. Version 0.8.1.
 - 2026-12-19 — v1.61 M15 drafted: a cloud session cannot create GitHub Releases (proxy 403; same in anthropics/claude-code #104232 and #113195, no answer from Anthropic), so a `Release X.Y.Z` commit on `main` makes `release.yml` create the tag and release with `GITHUB_TOKEN`, then publish as before. D34 open.
+- 2026-12-19 — v1.62 D34 approved and M15 implemented: `release.yml` runs on pushes to `main`; a `release` job (`contents: write`, no dependencies) creates the tag and release for a `Release X.Y.Z` commit, and `publish` (unchanged steps) checks out that tag. The release step was run locally against a scratch repository with a stub `gh`: other commits are skipped; a title that does not match the version, a body with only trailers, and an unreachable remote fail; an existing tag is skipped; trailers are left out of the notes. `zizmor --offline` and actionlint 1.7.12 report nothing (zizmor first flagged an empty expression in a script comment, which GitHub would have evaluated; removed). AGENTS.md: releases only through a `Release` commit; cloud-session limits.

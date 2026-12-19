@@ -75,7 +75,8 @@ pnpm format           # biome check --write
 ## Releases
 
 - Bump the version in `package.json` and `server.json` together (a test checks they match).
-- Publishing a GitHub Release `vX.Y.Z` runs `release.yml`: it stages the npm package (the maintainer approves it on npmjs.com with 2FA, or `npm stage approve <id>`, within 30 minutes), then publishes `server.json` to the MCP Registry. Create a release only when the maintainer asks.
+- To release, push a commit titled `Release X.Y.Z` (the package version) to `main`, with the release notes as its body; only when the maintainer asks. `release.yml` then creates the tag and GitHub Release, stages the npm package (the maintainer approves it on npmjs.com with 2FA, or `npm stage approve <id>`, within 30 minutes), and publishes `server.json` to the MCP Registry (SPEC D34).
+- Do not create releases or tags by hand: the `Release` commit is the only path. If a step fails or the approval times out, use "Re-run failed jobs" on the run.
 - After a release, verify: npm `latest` is the new version with provenance, the MCP Registry marks it latest, and the package installed from npm passes `pnpm smoke` over stdio and HTTP.
 - A breaking change bumps the minor version while below 1.0 (e.g. 0.7.3 → 0.8.0) and is called out in the release notes.
 
@@ -84,3 +85,4 @@ pnpm format           # biome check --write
 - Node 22 is the default there: put `/opt/node24/bin` first on `PATH` (e.g. in the environment's setup script). pnpm is preinstalled.
 - `pnpm check` needs no network. `neodb.social` is not reachable unless the environment allows it, so live checks (`pnpm smoke`) are for a local machine or a configured environment.
 - `cloudflared` and Codex are not available there, and the gh CLI's GraphQL commands (`gh pr`, `gh issue`) are refused; `gh api` works.
+- The GitHub proxy refuses tag pushes, GitHub Releases and repository settings (e.g. topics); branch pushes work, so releases go through a `Release X.Y.Z` commit (D34).

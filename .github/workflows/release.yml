@@ -1,17 +1,70 @@
-# Publishes a GitHub Release to npm and the MCP Registry (SPEC M7, D16, D24).
+# Releases a "Release X.Y.Z" commit on main (SPEC M15, D34): creates the tag and GitHub Release,
+# then publishes to npm and the MCP Registry (SPEC M7, D16, D24).
 # npm: trusted publishing (OIDC) stages the version; the maintainer approves it on npmjs.com with 2FA.
-# Safe to rerun: npm is skipped once the version is live, and the registry accepts an identical version.
+# Safe to rerun ("Re-run failed jobs"): npm is skipped once the version is live, and the registry
+# accepts an identical version.
 name: Release
 
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
 jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # create the tag and the GitHub Release; no dependencies are installed here
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Create the tag and release for a "Release X.Y.Z" commit
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # Read the commit from git, not from an expression in this script (template injection).
+          subject="$(git log -1 --format=%s HEAD)"
+          case "$subject" in
+            "Release "*) ;;
+            *) echo "Not a release commit; nothing to release."; exit 0 ;;
+          esac
+          version="$(jq -r .version package.json)"
+          if [ "$subject" != "Release $version" ]; then
+            echo "::error::Commit title '$subject' does not match package.json version $version"
+            exit 1
+          fi
+          tag="v$version"
+          rc=0
+          git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null || rc=$?
+          if [ "$rc" = 0 ]; then
+            echo "$tag already exists; nothing to release."
+            exit 0
+          elif [ "$rc" != 2 ]; then
+            echo "::error::Could not check whether $tag exists"
+            exit 1
+          fi
+          # The commit body without its trailers is the release notes.
+          git log -1 --format=%b HEAD | grep -v -E '^(Co-Authored-By|Claude-Session|Signed-off-by): ' > notes.md || true
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::The release commit has no body; write the release notes there."
+            exit 1
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --notes-file notes.md
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
   publish:
+    needs: release
+    if: needs.release.outputs.tag != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -21,6 +74,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.release.outputs.tag }}
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -31,10 +85,12 @@ jobs:
           package-manager-cache: false
 
       - name: Check that the tag matches the package version
+        env:
+          TAG: ${{ needs.release.outputs.tag }}
         run: |
           version="$(node -p 'require("./package.json").version')"
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match package.json version $version"
+          if [ "$TAG" != "v$version" ]; then
+            echo "Tag $TAG does not match package.json version $version"
             exit 1
           fi
 
