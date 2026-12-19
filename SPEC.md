@@ -1,6 +1,6 @@
 # neodb-mcp-server — Specification
 
-> Status: **v1.58** (2026-12-19) — v0.8.0 released; M13 (CI hardening) done. Next: see the §6 backlog.
+> Status: **v1.59** (2026-12-19) — v0.8.0 released; M13 (CI hardening) done; M14 (fixes from a usage report) approved, not yet implemented.
 > This file is the single source of truth for the project. Workflow: change the spec first → implement → test against the spec.
 > Items marked **[OPEN]** are undecided, **[DECIDED]** agreed, **[DEFERRED]** postponed beyond MVP.
 
@@ -531,7 +531,40 @@ Not now: CodeQL, OpenSSF Scorecard and a GitHub environment gate on the release 
 
 Verify: CI passes on the change; `zizmor` (offline) reports no high findings; `gh api repos/<repo>/rules/branches/main` lists the `non_fast_forward` and `deletion` rules; a dry run of `release.yml` is not possible without a release, so the next release is watched as usual.
 
+### M14 (v0.8.1) — fixes from a usage report
+
+Why: a usage report (maintainer, 2026-12-19) listed 7 problems. Each was checked against the NeoDB source (commit 67f3d53, 2026-12-09) and, where no token was needed, against the public API on neodb.social the same day.
+
+Findings:
+
+1. **Progress moves the mark's date.** `Mark.set_progress` adds a log entry at the current time and sets the mark's `created_time` to it. The time of the shelf change stays in the log (`status_time`: "A later progress update moves the time of the mark, but not this"). So after a progress update, a mark's `created_time` is the time of that update, on the web too, and start/finish dates come from the history.
+   - Suspected, not verified: passing `created_time` for a mark dated by a progress update moves that progress entry instead of the shelf entry, since NeoDB finds the entry by the mark's time (`ShelfMember.ensure_log_entry`). Waiting for the maintainer's reproduction steps; if confirmed, it is an upstream bug.
+2. **HTTP 429 on import.** `GET /api/catalog/fetch` locks a URL for 300 s once its import is queued, and answers 429 "Try again later" for that URL until the item exists. It also answers 429 when one user asks for a second URL within 3 s. Our poll at 15 s hits this while the import still runs, and reports a rate limit. IMDb links hit it most: NeoDB looks the IMDb id up on TMDB and then imports from TMDB, which is slower. A finished import answers 302 even while the URL is locked.
+3. **No way from a show to its seasons.** `GET /api/tv/{uuid}` returns `season_uuids`, ordered by season number (Breaking Bad: 6 uuids for `season_count` 5), and a season returns its show as `parent_uuid`. `itemDetail` drops both. IMDb has ids only for shows and episodes, so an IMDb link always imports the show, while marks are mostly on seasons.
+4. **Search results lack metadata.** `GET /api/catalog/search` returns movies and TV seasons in the performance shape (`choreographer`, `opening_date`, …): no `year`, `release_date`, `imdb` or `season_number`. Books are complete, and `neodb_get_item` has every field. Upstream bug, probably in the order of the `SearchResult` union.
+5. **IMDb id format.** `details.imdb` is the bare id (`tt2543164`) and `external_urls` hold the full URL; a season's `imdb` is its show's (Breaking Bad season 1: `tt0903747`). Waiting for an example from the maintainer before changing anything.
+6. **No batch writes.** NeoDB has no batch write endpoint, so a batch tool would still make 2–4 requests per item. It would save only tool calls, at the cost of a second write path with partial failures and one confirmation covering many writes. Moved to the backlog.
+7. **`neodb_get_marks` has no progress.** Left out in M5 to save requests.
+
+Changes:
+
+1. `neodb_get_item`: a 429 from `/api/catalog/fetch` counts as pending, like 202: keep polling within the budget, then return `{status: "pending"}`. The pending message adds: if it is still pending after about 5 minutes, the import probably failed; try a TMDB or Douban link.
+2. `neodb_get_item`: `details` gains `season_uuids` for a show and `show_uuid` (from `parent_uuid`) for a season. The description says: for a show, check the user's marks on its seasons with `neodb_get_marks(season_uuids)`.
+3. `neodb_get_marks`: marks on the progress shelf include `progress`, fetched one request per mark, 5 at a time (as `neodb_list_shelf` does).
+4. Descriptions:
+   - `neodb_get_mark`, `neodb_get_marks` and `neodb_list_shelf`: a mark's time is its latest shelf change or progress update; for start and finish dates use `neodb_get_mark_history`.
+   - `neodb_mark_item` `created_time`: it dates the shelf change; a later progress update moves the mark's time to that update.
+   - `neodb_search_catalog`: year, season number and IMDb id may be missing in search results; `neodb_get_item` has them.
+
+Not changed: the 429 message of other endpoints (a real rate limit there).
+
+Tests (offline, stub fetch): a 429 during import polling ends as pending, not an error; show and season details carry `season_uuids` and `show_uuid` (new show fixture from the public API); `neodb_get_marks` adds progress only on the progress shelf; `tools/list` snapshot updated. Each new test is mutation-checked.
+
+Live: `pnpm smoke` on the maintainer's machine before the release; the public reads (show, season, search) can also be checked without a token.
+
 ### Backlog (not scheduled)
+
+- Batch writes (M14 finding 6): only if a real workflow needs them.
 
 - MCPB bundle (Claude Desktop only; no directory listing, D30). Prompts/skills on demand (D29).
 - D30 [DECIDED] No listing in the Claude or ChatGPT directories; the server stays self-deployed (maintainer, 2026-12-18). Facts checked that day:
@@ -634,7 +667,8 @@ neodb-mcp-server/
 12. M11 — fixes from the outside code review (§6); tag `v0.7.3`. ✅ 2026-12-18
 13. M12 — simpler OAuth setup (§6); tag `v0.8.0`. ✅ 2026-12-18
 14. M13 — CI hardening (§6); no release. ✅ 2026-12-19
-15. Later — see the §6 backlog.
+15. M14 — fixes from a usage report (§6) + tests; tag `v0.8.1`.
+16. Later — see the §6 backlog.
 
 ## 12. Open questions
 
@@ -706,3 +740,4 @@ neodb-mcp-server/
 - 2026-12-19 — v1.56 M13 drafted: pin actions to commits, Dependabot for actions, no persisted checkout credentials, a ruleset protecting `main`, a CI timeout.
 - 2026-12-19 — v1.57 M13 approved by the maintainer. A sixth gap found while reading the release notes: the release job restored CI's pnpm cache through setup-node's automatic caching; fixed with `package-manager-cache: false`.
 - 2026-12-19 — v1.58 M13 done. `zizmor --offline`: 9 findings before (7 high: unpinned actions, cache poisoning in the release job), none after; 4 low or informational left (job names, concurrency). CI passed on the newest pinned majors. Dependabot alerts and security updates on (no open alerts). Ruleset "Protect main" active: `rules/branches/main` lists `deletion` and `non_fast_forward`. The release job is checked at the next release.
+- 2026-12-19 — v1.59 M14 from a usage report, checked against the NeoDB source and the public API: 429 during import counts as pending; show ↔ season links in `neodb_get_item`; progress in `neodb_get_marks`; descriptions on mark dates and sparse search results. Progress dates and sparse search results are upstream behavior; batch writes moved to the backlog; the IMDb format and a suspected date bug wait for examples. Approved by the maintainer.
