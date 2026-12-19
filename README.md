@@ -23,11 +23,11 @@ Unofficial project. Not affiliated with NeoDB.
 | Tool | What it does | Writes |
 |------|--------------|:------:|
 | `neodb_search_catalog` | Search the catalog by title, optionally by category | |
-| `neodb_get_item` | Item details from a NeoDB uuid or URL, or a link from Douban, IMDb, TMDB, Goodreads, Steam, Spotify, Bangumi… (imported if new) | |
+| `neodb_get_item` | Item details from a NeoDB uuid or URL, or a link from Douban, IMDb, TMDB, Goodreads, Steam, Spotify, Bangumi… (imported if new); for a TV show, its seasons | |
 | `neodb_list_shelf` | List your wishlist / in progress (with progress) / complete / dropped | |
 | `neodb_search_library` | Search your own marked and reviewed items, with filters like `tag:` or `rating:8..10` (left out where the instance has library search off, e.g. neodb.social) | |
 | `neodb_get_mark` | Your shelf, rating, comment, tags and progress for one item; for a book, also your marks on its other editions | |
-| `neodb_get_marks` | The same for up to 20 items at once, e.g. "which of these have I seen?" (without progress) | |
+| `neodb_get_marks` | The same for up to 20 items at once, e.g. "which of these have I seen?" or "which seasons have I watched?" | |
 | `neodb_get_mark_history` | When you shelved, rated, commented on or updated progress for an item | |
 | `neodb_mark_item` | Shelve, rate, comment, add or remove tags, record progress (page, episode, %…). Only the fields you mention change | ✓ |
 | `neodb_delete_mark` | Remove a mark | ✓ |
@@ -144,7 +144,7 @@ Then add `https://neodb-mcp.example.com/mcp` as a custom connector and sign in w
 | `NeoDB rejected the access token (HTTP 401)` | The token is wrong or revoked — or read-only and you tried to write. Create a full-access one |
 | HTTP mode answers `401` | Send `Authorization: Bearer <token>` |
 | HTTP mode answers `403` | The `Host` header is not allowed; add your hostname to `ALLOWED_HOSTS` |
-| A link stays `pending` | NeoDB is still importing it; ask again in a minute |
+| A link stays `pending` | NeoDB is still importing it; ask again in a minute. Still pending after about 5 minutes: the import probably failed, so try a TMDB or Douban link for the same item |
 | Sign-in stops at a NeoDB error page, or "NeoDB did not issue a token" | If you set `NEODB_CLIENT_ID`/`NEODB_CLIENT_SECRET` yourself, that app's redirect URI must be exactly `<PUBLIC_URL>/oauth/callback`. Otherwise remove the instance's entry under `apps` in `oauth.json` and restart: the server registers a new app |
 | "This sign-in has expired or was started in another browser" | Start connecting again from the app, and finish within 10 minutes in the same browser |
 
