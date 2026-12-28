@@ -19,7 +19,7 @@ Guidance for AI coding agents (and humans) working on this repository.
 - Research before proposing: check official docs, the source and how large, well-maintained projects do it (not small ones), cite what you found, and fact-check it. Give one recommendation, not a survey.
 - Clarify through discussion; implement only after the maintainer approves the SPEC change.
 - When asking for approval, end with the question in its own paragraph, naming each action and its target.
-- Ask first, every time: any write to the maintainer's NeoDB account, `git push`, a GitHub Release, and anything public or hard to undo (DNS, tunnels, apps on NeoDB).
+- Ask first, every time: any write to the maintainer's NeoDB account, a push to `main`, a GitHub Release, and anything else public or hard to undo (DNS, tunnels, apps on NeoDB).
 - Claude develops, tests and releases; the maintainer deploys and runs their own instance. Do not offer to deploy it.
 
 ## Language
@@ -70,7 +70,7 @@ pnpm format           # biome check --write
 ## Commits
 
 - Small, focused commits with imperative English subjects. Run `pnpm check` first.
-- Repo: https://github.com/shirodune/neodb-mcp-server (public). Push to `main` only when the maintainer asks.
+- Repo: https://github.com/shirodune/neodb-mcp-server (public). Push development branches without asking; push to `main` only when the maintainer asks.
 
 ## Releases
 
